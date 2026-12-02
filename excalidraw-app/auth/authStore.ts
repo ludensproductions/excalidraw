@@ -246,6 +246,24 @@ async function applySession(session: Session | null): Promise<void> {
   emit();
 }
 
+/** A session whose account was deleted meanwhile still has a valid JWT, but
+ *  GoTrue answers `user_not_found` and supabase-js keeps it (it only drops
+ *  `session_not_found`), so every write fails. Drop it so the auth page shows.
+ *  Network errors keep the session. */
+async function dropSessionIfUserDeleted(): Promise<boolean> {
+  let errorCode: string | undefined;
+  try {
+    errorCode = (await supabase.auth.getUser()).error?.code;
+  } catch {
+    return false;
+  }
+  if (errorCode !== "user_not_found") {
+    return false;
+  }
+  await supabase.auth.signOut({ scope: "local" });
+  return true;
+}
+
 function ensureHydrated(): Promise<void> {
   if (hydrated) {
     return Promise.resolve();
@@ -267,6 +285,8 @@ function ensureHydrated(): Promise<void> {
           // link): drop that session instead of letting it into the app
           setPasswordRecoveryPending(false);
           await supabase.auth.signOut();
+          await applySession(null);
+        } else if (data.session && (await dropSessionIfUserDeleted())) {
           await applySession(null);
         } else {
           await applySession(data.session);
@@ -293,11 +313,12 @@ void ensureHydrated();
 
 // a session revoked elsewhere (password changed on another device) keeps a
 // valid JWT until it expires; asking GoTrue for the user gets session_not_found
-// and supabase-js signs this browser out (SIGNED_OUT -> auth page)
+// and supabase-js signs this browser out (SIGNED_OUT -> auth page); a deleted
+// account gets user_not_found, which we sign out ourselves
 const SESSION_REVOKED_CHECK_MS = 60_000;
 const checkSessionRevoked = () => {
   if (currentUser && document.visibilityState === "visible") {
-    void supabase.auth.getUser();
+    void dropSessionIfUserDeleted();
   }
 };
 window.addEventListener("focus", checkSessionRevoked);

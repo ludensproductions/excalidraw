@@ -7450,6 +7450,11 @@ class App extends React.Component<AppProps, AppState> {
       event.button !== POINTER_BUTTON.TOUCH &&
       event.button !== POINTER_BUTTON.ERASER
     ) {
+      // no pointerup handler is registered for these (e.g. right-click opens
+      // the context menu), so don't leave `cursorButton` stuck at "down":
+      // the library "+" tile only refreshes its pending selection when it's
+      // "up", and kept re-adding stale elements (RD-585)
+      this.setState({ cursorButton: "up" });
       return;
     }
 

@@ -10,7 +10,22 @@
     gap: 0.75rem;
     padding: 0.75rem;
     color: var(--text-primary-color);
-    overflow-x: hidden;
+    // header and composer stay put; only the list scrolls (RD-586)
+    overflow: hidden;
+  }
+
+  // the sidebar tab wrappers grow with their content by default, so the
+  // comments list never got a height to scroll in (RD-586)
+  .sidebar-tabs-root:has(.comments-panel),
+  [role="tabpanel"]:has(> .comments-panel) {
+    min-height: 0;
+  }
+
+  // beats the global `.excalidraw textarea { white-space: nowrap }` (RD-587)
+  .comments-panel .comments-panel__textarea {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 12rem;
   }
 
   .comments-panel--empty-state {
