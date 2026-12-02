@@ -27,6 +27,20 @@
   }
 }
 
+.autosave-status {
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--color-gray-50, #868e96);
+
+  &--saving {
+    color: var(--color-primary, #6965db);
+  }
+
+  &--error {
+    color: var(--color-danger, #e03131);
+  }
+}
+
 .board-save-btn {
   display: inline-flex;
   align-items: center;

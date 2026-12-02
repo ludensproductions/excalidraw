@@ -1,6 +1,7 @@
 import React from "react";
 import { useI18n } from "@excalidraw/excalidraw";
 
+import { autoSaveStatusAtom, useAtomValue } from "../app-jotai";
 import { useSaveBoard } from "../hooks/useSaveBoard";
 
 import "./BoardSaveButton.scss";
@@ -20,6 +21,32 @@ const SaveIcon = () => (
     <polyline points="7 3 7 8 15 8" />
   </svg>
 );
+
+const AUTO_SAVE_LABELS = {
+  unsaved: "app.autoSaveUnsaved",
+  saving: "app.autoSaveSaving",
+  saved: "app.autoSaveSaved",
+  error: "app.autoSaveError",
+} as const;
+
+/** Autosave state of the open board, next to "Volver" (RD-589). */
+export const AutoSaveIndicator: React.FC = () => {
+  const status = useAtomValue(autoSaveStatusAtom);
+  const { t } = useI18n();
+
+  if (status === "idle") {
+    return null;
+  }
+  return (
+    <span
+      className={`autosave-status autosave-status--${status}`}
+      role="status"
+      aria-live="polite"
+    >
+      {t(AUTO_SAVE_LABELS[status])}
+    </span>
+  );
+};
 
 export const BoardSaveButton: React.FC = () => {
   const { save, status, activeBoard } = useSaveBoard();

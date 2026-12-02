@@ -99,6 +99,7 @@ import Collab, {
   isOwnerAtom,
 } from "./collab/Collab";
 import { useAutoSaveBoard } from "./hooks/useAutoSaveBoard";
+import { AutoSaveIndicator } from "./components/BoardSaveButton";
 import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
@@ -1061,6 +1062,7 @@ const ExcalidrawWrapper = () => {
               >
                 {t("app.back")}
               </button>
+              <AutoSaveIndicator />
             </div>
           );
         }}
