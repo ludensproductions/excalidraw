@@ -287,6 +287,44 @@ export const SharedBoardsStore = {
     }
   },
 
+  /** Owner only: people removed from the board, shown as "Sin acceso". */
+  async getRemovedMembers(
+    boardId: string,
+  ): Promise<{ userId: string; username: string }[]> {
+    const { data, error } = await supabase
+      .from("shared_board_removed_members")
+      .select("user_id, username")
+      .eq("board_id", boardId)
+      .order("removed_at", { ascending: false });
+    if (error) {
+      logQueryError("getRemovedMembers", error);
+      return [];
+    }
+    return (data ?? []).map(
+      (row: { user_id: string; username: string | null }) => ({
+        userId: row.user_id,
+        username: row.username ?? "",
+      }),
+    );
+  },
+
+  /** Owner only: lets a removed member back in with that permission; they
+   *  join again with the same link. */
+  async restoreMember(
+    boardId: string,
+    userId: string,
+    readOnly: boolean,
+  ): Promise<void> {
+    const { error } = await supabase.rpc("restore_shared_board_member", {
+      p_board_id: boardId,
+      p_user_id: userId,
+      p_read_only: readOnly,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
+  },
+
   async getCurrentMemberUsernameByRoom(
     roomId: string,
     roomKey: string,

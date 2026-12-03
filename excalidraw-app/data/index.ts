@@ -101,6 +101,9 @@ export type SocketUpdateDataSource = {
   COLLABORATION_CLOSED: {
     type: WS_SUBTYPES.COLLABORATION_CLOSED;
   };
+  MEMBERS_CHANGED: {
+    type: WS_SUBTYPES.MEMBERS_CHANGED;
+  };
   MOUSE_LOCATION: {
     type: WS_SUBTYPES.MOUSE_LOCATION;
     payload: {

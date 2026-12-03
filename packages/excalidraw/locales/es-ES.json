@@ -405,12 +405,12 @@
     "qrViewOnlyMode": "Solo lectura",
     "members": "Personas en el tablero",
     "noMembersYet": "Todavía no se ha unido nadie.",
-    "removeMember": "Quitar",
-    "removeMemberTitle": "¿Quitar a {{name}} del tablero?",
-    "removeMemberText": "Saldrá del tablero en unos segundos y no podrá volver a entrar con el enlace.",
-    "removingMember": "Quitando…",
-    "memberRemoved": "Persona quitada del tablero",
-    "savingPermission": "Guardando permiso…"
+    "removeMemberTitle": "¿Quitarle el acceso a {{name}}?",
+    "removeMemberText": "Saldrá del tablero al momento y no podrá entrar con el enlace hasta que le vuelvas a dar permiso aquí.",
+    "memberRemoved": "{{name}} ya no tiene acceso",
+    "noAccess": "Sin acceso",
+    "memberAccess": "Permiso de {{name}}",
+    "memberRestored": "{{name}} puede volver a entrar con el enlace"
   },
   "roomDialog": {
     "desc_intro": "Invita a gente a colaborar en tu tablero.",
@@ -781,7 +781,7 @@
     "couldNotEditComment": "No se pudo editar el comentario.",
     "couldNotDeleteComment": "No se pudo eliminar el comentario.",
     "removedFromBoardTitle": "Ya no tienes acceso a este tablero",
-    "removedFromBoardText": "El dueño te quitó del tablero compartido.",
+    "removedFromBoardText": "El dueño te quitó del tablero compartido. Pídele que te vuelva a dar acceso y abre el enlace otra vez.",
     "permissionChangedToViewOnly": "El dueño cambió tu permiso a solo lectura",
     "permissionChangedToEdit": "El dueño te dio permiso de edición",
     "referenceSelection": "Referenciar selección",

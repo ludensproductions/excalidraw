@@ -13,7 +13,8 @@ import {
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { getFrame } from "@excalidraw/common";
-import { useCallback, useEffect, useRef, useState } from "react";
+import clsx from "clsx";
+import { useEffect, useRef, useState } from "react";
 
 import { atom, useAtom, useAtomValue } from "../app-jotai";
 import { appDialog } from "../appDialog";
@@ -36,7 +37,6 @@ import "./ShareDialog.scss";
 import { QRCode } from "./QRCode";
 
 import type { CollabAPI } from "../collab/Collab";
-import type { SharedBoard } from "../data/SharedBoardsStore";
 
 type OnExportToBackend = () => void;
 type ShareDialogType = "collaborationOnly" | "copyOnly";
@@ -52,112 +52,202 @@ export type ShareDialogProps = {
   type: ShareDialogType;
 };
 
-/** Owner only: who's on the board, their permission, and removing them
- *  (RD-602). Changes reach the member within the room status check. */
+type MemberAccess = "edit" | "view" | "none";
+
+type MemberRow = {
+  userId: string;
+  username: string;
+  access: MemberAccess;
+};
+
+/** Owner only: who's on the board and their access (RD-602). One selector
+ *  per person: Edición / Solo lectura / Sin acceso. Changes show at once
+ *  (reverted if saving fails) and reach the member through the room socket;
+ *  removed people stay listed so they can be let back in. */
 const SharedMembersList = ({
+  collabAPI,
   roomId,
   roomKey,
 }: {
+  collabAPI: CollabAPI;
   roomId: string;
   roomKey: string;
 }) => {
   const { t } = useI18n();
-  const [board, setBoard] = useState<SharedBoard | null>(null);
-
-  const load = useCallback(async () => {
-    setBoard(await SharedBoardsStore.getByRoom(roomId, roomKey));
-  }, [roomId, roomKey]);
+  const [boardId, setBoardId] = useState<string | null>(null);
+  const [rows, setRows] = useState<MemberRow[] | null>(null);
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
+  // someone joined or left the room: reload so a person who joins while the
+  // dialog is open shows up (they're stored before their socket connects)
+  const peerCount = useUIAppState().collaborators.size;
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    void (async () => {
+      if (savingRef.current.size) {
+        return; // don't undo an optimistic change that is still saving
+      }
+      const board = await SharedBoardsStore.getByRoom(roomId, roomKey);
+      if (!board || cancelled) {
+        return;
+      }
+      const removed = await SharedBoardsStore.getRemovedMembers(board.id);
+      if (cancelled) {
+        return;
+      }
+      setBoardId(board.id);
+      setRows([
+        ...board.members
+          .filter((member) => member.userId !== board.createdBy)
+          .map((member) => ({
+            userId: member.userId,
+            username: member.username,
+            access: (member.readOnly ? "view" : "edit") as MemberAccess,
+          })),
+        ...removed.map((member) => ({
+          userId: member.userId,
+          username: member.username || t("app.user"),
+          access: "none" as MemberAccess,
+        })),
+      ]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId, roomKey, t, peerCount]);
 
-  if (!board) {
+  if (!boardId || !rows) {
     return null;
   }
 
-  const members = board.members.filter(
-    (member) => member.userId !== board.createdBy,
-  );
+  const setAccess = (userId: string, access: MemberAccess) =>
+    setRows(
+      (current) =>
+        current &&
+        current.map((row) =>
+          row.userId === userId ? { ...row, access } : row,
+        ),
+    );
 
-  const setReadOnly = async (userId: string, readOnly: boolean) => {
+  const markSaving = (userId: string, on: boolean) =>
+    setSaving((current) => {
+      const next = new Set(current);
+      if (on) {
+        next.add(userId);
+      } else {
+        next.delete(userId);
+      }
+      return next;
+    });
+
+  const saveAccess = async (
+    row: MemberRow,
+    from: MemberAccess,
+    to: MemberAccess,
+  ): Promise<boolean> => {
+    setAccess(row.userId, to);
+    markSaving(row.userId, true);
     try {
-      await appDialog.withLoading(t("shareDialog.savingPermission"), () =>
-        SharedBoardsStore.setMemberReadOnly(board.id, userId, readOnly),
-      );
-      await load();
+      if (to === "none") {
+        await SharedBoardsStore.removeMember(boardId, row.userId);
+      } else if (from === "none") {
+        await SharedBoardsStore.restoreMember(
+          boardId,
+          row.userId,
+          to === "view",
+        );
+      } else {
+        await SharedBoardsStore.setMemberReadOnly(
+          boardId,
+          row.userId,
+          to === "view",
+        );
+      }
+      collabAPI.notifyMembersChanged();
+      return true;
     } catch (error) {
+      setAccess(row.userId, from);
       await appDialog.error(t("app.userActionFailed"), getErrorMessage(error));
+      return false;
+    } finally {
+      markSaving(row.userId, false);
     }
   };
 
-  const removeMember = async (userId: string, username: string) => {
-    const confirmed = await appDialog.confirm({
-      title: t("shareDialog.removeMemberTitle", { name: username }),
-      text: t("shareDialog.removeMemberText"),
-      confirmButtonText: t("shareDialog.removeMember"),
-      danger: true,
-    });
-    if (!confirmed) {
+  const changeAccess = async (row: MemberRow, to: MemberAccess) => {
+    const from = row.access;
+    if (to === from) {
       return;
     }
-    try {
-      await appDialog.withLoading(t("shareDialog.removingMember"), () =>
-        SharedBoardsStore.removeMember(board.id, userId),
-      );
-      await load();
-      void appDialog.toast({ title: t("shareDialog.memberRemoved") });
-    } catch (error) {
-      await appDialog.error(t("app.userActionFailed"), getErrorMessage(error));
+    if (to !== "none") {
+      if ((await saveAccess(row, from, to)) && from === "none") {
+        void appDialog.toast({
+          title: t("shareDialog.memberRestored", { name: row.username }),
+        });
+      }
+      return;
+    }
+    const confirmed = await appDialog.confirm({
+      title: t("shareDialog.removeMemberTitle", { name: row.username }),
+      text: t("shareDialog.removeMemberText"),
+      confirmButtonText: t("shareDialog.noAccess"),
+      danger: true,
+    });
+    if (!confirmed || !(await saveAccess(row, from, "none"))) {
+      return;
+    }
+    const undo = await appDialog.toast({
+      title: t("shareDialog.memberRemoved", { name: row.username }),
+      actionText: t("buttons.undo"),
+    });
+    if (undo) {
+      await saveAccess({ ...row, access: "none" }, "none", from);
     }
   };
+
+  // people with access first; removed ones last, greyed out
+  const sortedRows = [
+    ...rows.filter((row) => row.access !== "none"),
+    ...rows.filter((row) => row.access === "none"),
+  ];
 
   return (
     <div className="ShareDialog__members">
       <div className="ShareDialog__members__title">
         {t("shareDialog.members")}
       </div>
-      {members.length === 0 ? (
+      {sortedRows.length === 0 ? (
         <p className="ShareDialog__members__empty">
           {t("shareDialog.noMembersYet")}
         </p>
       ) : (
-        members.map((member) => (
-          <div key={member.userId} className="ShareDialog__members__row">
-            <span
-              className="ShareDialog__members__name"
-              title={member.username}
-            >
-              {member.username}
+        sortedRows.map((row) => (
+          <div
+            key={row.userId}
+            className={clsx("ShareDialog__members__row", {
+              "ShareDialog__members__row--removed": row.access === "none",
+            })}
+          >
+            <span className="ShareDialog__members__name" title={row.username}>
+              {row.username}
             </span>
-            <RadioGroup
-              name={`member-permission-${member.userId}`}
-              value={member.readOnly}
-              onChange={(readOnly) => void setReadOnly(member.userId, readOnly)}
-              choices={[
-                {
-                  value: false,
-                  label: t("shareDialog.qrEditMode"),
-                  ariaLabel: `${member.username}: ${t(
-                    "shareDialog.qrEditMode",
-                  )}`,
-                },
-                {
-                  value: true,
-                  label: t("shareDialog.qrViewOnlyMode"),
-                  ariaLabel: `${member.username}: ${t(
-                    "shareDialog.qrViewOnlyMode",
-                  )}`,
-                },
-              ]}
-            />
-            <button
-              type="button"
-              className="ShareDialog__members__remove"
-              onClick={() => void removeMember(member.userId, member.username)}
+            <select
+              className="ShareDialog__members__access"
+              aria-label={t("shareDialog.memberAccess", {
+                name: row.username,
+              })}
+              value={row.access}
+              disabled={saving.has(row.userId)}
+              onChange={(event) =>
+                void changeAccess(row, event.target.value as MemberAccess)
+              }
             >
-              {t("shareDialog.removeMember")}
-            </button>
+              <option value="edit">{t("shareDialog.qrEditMode")}</option>
+              <option value="view">{t("shareDialog.qrViewOnlyMode")}</option>
+              <option value="none">{t("shareDialog.noAccess")}</option>
+            </select>
           </div>
         ))
       )}
@@ -310,6 +400,7 @@ const ActiveRoomDialog = ({
           <QRCode value={isQRCodeReadOnly ? readOnlyLink : activeRoomLink} />
           {linkData && (
             <SharedMembersList
+              collabAPI={collabAPI}
               roomId={linkData.roomId}
               roomKey={linkData.roomKey}
             />

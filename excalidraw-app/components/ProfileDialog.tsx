@@ -60,6 +60,8 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) {
       dialog.showModal();
+      // showModal focuses the first button (the X); start on the name instead
+      dialog.querySelector<HTMLInputElement>("#profile-username")?.focus();
     }
   }, []);
 
@@ -251,6 +253,17 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
       }}
       onClose={onClose}
     >
+      {/* same X as the SweetAlert dialogs */}
+      <button
+        type="button"
+        className="app-swal__close profile-dialog__close"
+        aria-label={t("buttons.close")}
+        title={t("buttons.close")}
+        onClick={onClose}
+        disabled={saving}
+      >
+        ×
+      </button>
       <form onSubmit={handleSubmit} noValidate>
         <h2 id="profile-dialog-title" className="app-swal__title">
           {t("profile.title")}

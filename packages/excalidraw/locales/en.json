@@ -405,12 +405,12 @@
     "qrViewOnlyMode": "View only",
     "members": "People on the board",
     "noMembersYet": "No one has joined yet.",
-    "removeMember": "Remove",
-    "removeMemberTitle": "Remove {{name}} from the board?",
-    "removeMemberText": "They'll leave the board within a few seconds and won't be able to join again with the link.",
-    "removingMember": "Removing…",
-    "memberRemoved": "Removed from the board",
-    "savingPermission": "Saving permission…"
+    "removeMemberTitle": "Remove {{name}}'s access?",
+    "removeMemberText": "They'll leave the board right away and can't join with the link until you give them access again here.",
+    "memberRemoved": "{{name}} no longer has access",
+    "noAccess": "No access",
+    "memberAccess": "{{name}}'s permission",
+    "memberRestored": "{{name}} can join again with the link"
   },
   "roomDialog": {
     "desc_intro": "Invite people to collaborate on your drawing.",
@@ -781,7 +781,7 @@
     "couldNotEditComment": "Could not edit comment.",
     "couldNotDeleteComment": "Could not delete comment.",
     "removedFromBoardTitle": "You no longer have access to this board",
-    "removedFromBoardText": "The owner removed you from the shared board.",
+    "removedFromBoardText": "The owner removed you from the shared board. Ask them to give you access again and open the link once more.",
     "permissionChangedToViewOnly": "The owner changed your permission to view only",
     "permissionChangedToEdit": "The owner gave you permission to edit",
     "referenceSelection": "Reference selection",

@@ -178,6 +178,7 @@ export interface CollabAPI {
   fetchImageFilesFromFirebase: CollabInstance["fetchImageFilesFromFirebase"];
   setUsername: CollabInstance["setUsername"];
   setBoardUsername: CollabInstance["setBoardUsername"];
+  notifyMembersChanged: CollabInstance["notifyMembersChanged"];
   getUsername: CollabInstance["getUsername"];
   getActiveRoomLink: CollabInstance["getActiveRoomLink"];
   setCollabError: CollabInstance["setErrorDialog"];
@@ -308,6 +309,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       flushCollaboration: this.flushCollaboration,
       setUsername: this.setUsername,
       setBoardUsername: this.setBoardUsername,
+      notifyMembersChanged: this.notifyMembersChanged,
       getUsername: this.getUsername,
       getActiveRoomLink: this.getActiveRoomLink,
       setCollabError: this.setErrorDialog,
@@ -769,7 +771,34 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
   };
 
+  notifyMembersChanged = () => {
+    if (this.portal.socket) {
+      void this.portal.broadcastMembersChanged();
+    }
+  };
+
+  private roomStatusCheckRunning = false;
+  private roomStatusRecheck = false;
+
+  // one check at a time; a request that arrives meanwhile (e.g. the owner's
+  // MEMBERS_CHANGED) runs once more after it, so it never reads stale access
   private checkRoomStatus = async () => {
+    if (this.roomStatusCheckRunning) {
+      this.roomStatusRecheck = true;
+      return;
+    }
+    this.roomStatusCheckRunning = true;
+    try {
+      do {
+        this.roomStatusRecheck = false;
+        await this.checkRoomStatusOnce();
+      } while (this.roomStatusRecheck);
+    } finally {
+      this.roomStatusCheckRunning = false;
+    }
+  };
+
+  private checkRoomStatusOnce = async () => {
     const { roomId, roomKey } = this.portal;
     if (
       !roomId ||
@@ -1249,6 +1278,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             break;
           case WS_SUBTYPES.COLLABORATION_CLOSED:
             await this.handleClosedCollaboration();
+            break;
+          case WS_SUBTYPES.MEMBERS_CHANGED:
+            // only a hint: the access is read again from the backend
+            await this.checkRoomStatus();
             break;
           case WS_SUBTYPES.MOUSE_LOCATION: {
             const { id, pointer, button, username, selectedElementIds } =

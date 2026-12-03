@@ -103,6 +103,15 @@ class Portal {
     }
   }
 
+  // owner changed someone's permission or removed them (RD-602): members
+  // re-check their access right away instead of waiting for the status poll
+  broadcastMembersChanged = async () => {
+    const data: SocketUpdateDataSource["MEMBERS_CHANGED"] = {
+      type: WS_SUBTYPES.MEMBERS_CHANGED,
+    };
+    await this._broadcastSocketData(data as SocketUpdateData);
+  };
+
   broadcastCollaborationClosed = async () => {
     const data: SocketUpdateDataSource["COLLABORATION_CLOSED"] = {
       type: WS_SUBTYPES.COLLABORATION_CLOSED,
