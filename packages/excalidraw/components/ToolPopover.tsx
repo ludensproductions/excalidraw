@@ -72,7 +72,9 @@ export const ToolPopover = ({
     <Popover.Root open={isPopupOpen}>
       <Popover.Trigger asChild>
         <ToolButton
-          className={clsx(className, {
+          // ToolIcon--hasOptions: the corner mark that tells there are more
+          // tools behind this button (RD-600)
+          className={clsx(className, "ToolIcon--hasOptions", {
             fillable,
             active: options.some((o) => o.type === activeTool.type),
           })}

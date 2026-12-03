@@ -191,6 +191,10 @@ services:
       GOTRUE_MAILER_TEMPLATES_RECOVERY: http://auth-email-templates/recovery.html
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Verifica tu correo
       GOTRUE_MAILER_SUBJECTS_RECOVERY: Recuperar contraseña
+      # the app doesn't use magic-link login: its OTP email is the code that
+      # confirms deleting the account (RD-606, delete_my_account RPC)
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://auth-email-templates/delete-account.html
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Código para eliminar tu cuenta
 
       GOTRUE_EXTERNAL_PHONE_ENABLED: ${ENABLE_PHONE_SIGNUP:-false}
       GOTRUE_SMS_AUTOCONFIRM: ${ENABLE_PHONE_AUTOCONFIRM:-false}

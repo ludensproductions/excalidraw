@@ -51,7 +51,9 @@ export const getPreferredLanguage = () => {
           navigator.language,
           (navigator as any).userLanguage,
         ];
-  const candidates = [...navigatorLanguages, getStoredLanguage()];
+  // the language the user picked wins; the browser's only applies until then
+  // (it used to win and reset the user's choice on every reload, RD-581)
+  const candidates = [getStoredLanguage(), ...navigatorLanguages];
   for (const candidate of candidates) {
     const supported = findSupportedLanguage(candidate);
     if (supported) {

@@ -2,6 +2,7 @@ import { trackEvent } from "@excalidraw/excalidraw/analytics";
 import { copyTextToSystemClipboard } from "@excalidraw/excalidraw/clipboard";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
 import { FilledButton } from "@excalidraw/excalidraw/components/FilledButton";
+import { RadioGroup } from "@excalidraw/excalidraw/components/RadioGroup";
 import { TextField } from "@excalidraw/excalidraw/components/TextField";
 import {
   LinkIcon,
@@ -12,7 +13,7 @@ import {
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { getFrame } from "@excalidraw/common";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { atom, useAtom, useAtomValue } from "../app-jotai";
 import { appDialog } from "../appDialog";
@@ -27,6 +28,7 @@ import {
   getReadOnlyCollaborationLink,
 } from "../data";
 
+import { SharedBoardsStore } from "../data/SharedBoardsStore";
 import { dashboardState } from "../dashboardState";
 import { getErrorMessage } from "../errorMessages";
 
@@ -34,6 +36,7 @@ import "./ShareDialog.scss";
 import { QRCode } from "./QRCode";
 
 import type { CollabAPI } from "../collab/Collab";
+import type { SharedBoard } from "../data/SharedBoardsStore";
 
 type OnExportToBackend = () => void;
 type ShareDialogType = "collaborationOnly" | "copyOnly";
@@ -47,6 +50,119 @@ export type ShareDialogProps = {
   handleClose: () => void;
   onExportToBackend: OnExportToBackend;
   type: ShareDialogType;
+};
+
+/** Owner only: who's on the board, their permission, and removing them
+ *  (RD-602). Changes reach the member within the room status check. */
+const SharedMembersList = ({
+  roomId,
+  roomKey,
+}: {
+  roomId: string;
+  roomKey: string;
+}) => {
+  const { t } = useI18n();
+  const [board, setBoard] = useState<SharedBoard | null>(null);
+
+  const load = useCallback(async () => {
+    setBoard(await SharedBoardsStore.getByRoom(roomId, roomKey));
+  }, [roomId, roomKey]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!board) {
+    return null;
+  }
+
+  const members = board.members.filter(
+    (member) => member.userId !== board.createdBy,
+  );
+
+  const setReadOnly = async (userId: string, readOnly: boolean) => {
+    try {
+      await appDialog.withLoading(t("shareDialog.savingPermission"), () =>
+        SharedBoardsStore.setMemberReadOnly(board.id, userId, readOnly),
+      );
+      await load();
+    } catch (error) {
+      await appDialog.error(t("app.userActionFailed"), getErrorMessage(error));
+    }
+  };
+
+  const removeMember = async (userId: string, username: string) => {
+    const confirmed = await appDialog.confirm({
+      title: t("shareDialog.removeMemberTitle", { name: username }),
+      text: t("shareDialog.removeMemberText"),
+      confirmButtonText: t("shareDialog.removeMember"),
+      danger: true,
+    });
+    if (!confirmed) {
+      return;
+    }
+    try {
+      await appDialog.withLoading(t("shareDialog.removingMember"), () =>
+        SharedBoardsStore.removeMember(board.id, userId),
+      );
+      await load();
+      void appDialog.toast({ title: t("shareDialog.memberRemoved") });
+    } catch (error) {
+      await appDialog.error(t("app.userActionFailed"), getErrorMessage(error));
+    }
+  };
+
+  return (
+    <div className="ShareDialog__members">
+      <div className="ShareDialog__members__title">
+        {t("shareDialog.members")}
+      </div>
+      {members.length === 0 ? (
+        <p className="ShareDialog__members__empty">
+          {t("shareDialog.noMembersYet")}
+        </p>
+      ) : (
+        members.map((member) => (
+          <div key={member.userId} className="ShareDialog__members__row">
+            <span
+              className="ShareDialog__members__name"
+              title={member.username}
+            >
+              {member.username}
+            </span>
+            <RadioGroup
+              name={`member-permission-${member.userId}`}
+              value={member.readOnly}
+              onChange={(readOnly) => void setReadOnly(member.userId, readOnly)}
+              choices={[
+                {
+                  value: false,
+                  label: t("shareDialog.qrEditMode"),
+                  ariaLabel: `${member.username}: ${t(
+                    "shareDialog.qrEditMode",
+                  )}`,
+                },
+                {
+                  value: true,
+                  label: t("shareDialog.qrViewOnlyMode"),
+                  ariaLabel: `${member.username}: ${t(
+                    "shareDialog.qrViewOnlyMode",
+                  )}`,
+                },
+              ]}
+            />
+            <button
+              type="button"
+              className="ShareDialog__members__remove"
+              onClick={() => void removeMember(member.userId, member.username)}
+            >
+              {t("shareDialog.removeMember")}
+            </button>
+          </div>
+        ))
+      )}
+    </div>
+  );
 };
 
 const ActiveRoomDialog = ({
@@ -70,6 +186,7 @@ const ActiveRoomDialog = ({
   const readOnlyLink = linkData
     ? getReadOnlyCollaborationLink(linkData)
     : activeRoomLink;
+  const [isQRCodeReadOnly, setIsQRCodeReadOnly] = useState(false);
 
   useEffect(() => {
     setDisplayUsername(collabAPI.getUsername());
@@ -171,7 +288,32 @@ const ActiveRoomDialog = ({
             value={readOnlyLink}
             onCopy={copyReadOnlyLink}
           />
-          <QRCode value={activeRoomLink} />
+          <div className="ShareDialog__active__qrMode">
+            <RadioGroup
+              name="qrMode"
+              value={isQRCodeReadOnly}
+              onChange={setIsQRCodeReadOnly}
+              choices={[
+                {
+                  value: false,
+                  label: t("shareDialog.qrEditMode"),
+                  ariaLabel: t("shareDialog.qrEditMode"),
+                },
+                {
+                  value: true,
+                  label: t("shareDialog.qrViewOnlyMode"),
+                  ariaLabel: t("shareDialog.qrViewOnlyMode"),
+                },
+              ]}
+            />
+          </div>
+          <QRCode value={isQRCodeReadOnly ? readOnlyLink : activeRoomLink} />
+          {linkData && (
+            <SharedMembersList
+              roomId={linkData.roomId}
+              roomKey={linkData.roomKey}
+            />
+          )}
         </>
       )}
       <div className="ShareDialog__active__description">

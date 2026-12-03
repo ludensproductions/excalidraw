@@ -5,7 +5,11 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { useI18n } from "@excalidraw/excalidraw";
+import {
+  useExcalidrawAPI,
+  useExcalidrawStateValue,
+  useI18n,
+} from "@excalidraw/excalidraw";
 
 import { activeBoardAtom, useAtomValue } from "../app-jotai";
 import { appDialog } from "../appDialog";
@@ -88,6 +92,11 @@ export const CommentsPanel: React.FC = () => {
   const [editingBody, setEditingBody] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [memberNames, setMemberNames] = useState<MemberNames>({});
+  // elements the comment being written points at (RD-601)
+  const [referencedIds, setReferencedIds] = useState<string[]>([]);
+  const excalidrawAPI = useExcalidrawAPI();
+  const selectedElementIds = useExcalidrawStateValue("selectedElementIds");
+  const selectionIds = Object.keys(selectedElementIds ?? {});
   const roomRef = useRef<{ roomId: string; roomKey: string } | null>(null);
 
   useLayoutEffect(() => {
@@ -223,6 +232,7 @@ export const CommentsPanel: React.FC = () => {
       const comment = await CommentsStore.add({
         target,
         body: trimmed,
+        elementIds: referencedIds,
         authorName:
           (target.kind === "shared" && collabAPI?.getUsername()) ||
           currentUser?.username ||
@@ -230,6 +240,7 @@ export const CommentsPanel: React.FC = () => {
       });
       setComments((prev) => [...prev, comment]);
       setBody("");
+      setReferencedIds([]);
       inputRef.current?.focus();
     } catch (err) {
       console.error("Failed to add comment:", err);
@@ -240,6 +251,32 @@ export const CommentsPanel: React.FC = () => {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const showReferencedElements = (elementIds: string[]) => {
+    const elements = (excalidrawAPI?.getSceneElements() ?? []).filter(
+      (element) => elementIds.includes(element.id),
+    );
+    if (!excalidrawAPI || !elements.length) {
+      void appDialog.toast({
+        title: t("app.referencedElementsMissing"),
+        icon: "warning",
+      });
+      return;
+    }
+    excalidrawAPI.updateScene({
+      appState: {
+        selectedElementIds: Object.fromEntries(
+          elements.map((element) => [element.id, true as const]),
+        ),
+      },
+    });
+    excalidrawAPI.scrollToContent(elements, {
+      fitToViewport: true,
+      viewportZoomFactor: 0.5,
+      maxZoom: 1,
+      animate: true,
+    });
   };
 
   const startEdit = (comment: BoardComment) => {
@@ -349,13 +386,42 @@ export const CommentsPanel: React.FC = () => {
             }
           }}
         />
-        <button
-          className="comments-panel__send"
-          disabled={!body.trim() || isSaving}
-          onClick={() => void addComment()}
-        >
-          {isSaving ? t("app.sending") : t("app.comment")}
-        </button>
+        {referencedIds.length > 0 && (
+          <div className="comments-panel__reference comments-panel__reference--pending">
+            <span>
+              {t("app.referencedElementsCount", {
+                count: referencedIds.length,
+              })}
+            </span>
+            <button
+              className="comments-panel__reference-remove"
+              title={t("app.removeReference")}
+              aria-label={t("app.removeReference")}
+              onClick={() => setReferencedIds([])}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <div className="comments-panel__composer-actions">
+          <button
+            className="comments-panel__action comments-panel__reference-add"
+            disabled={!selectionIds.length}
+            title={
+              selectionIds.length ? undefined : t("app.referenceSelectionHint")
+            }
+            onClick={() => setReferencedIds(selectionIds)}
+          >
+            {t("app.referenceSelection")}
+          </button>
+          <button
+            className="comments-panel__send"
+            disabled={!body.trim() || isSaving}
+            onClick={() => void addComment()}
+          >
+            {isSaving ? t("app.sending") : t("app.comment")}
+          </button>
+        </div>
       </div>
 
       <div className="comments-panel__list">
@@ -411,6 +477,18 @@ export const CommentsPanel: React.FC = () => {
                 ) : (
                   <>
                     <div className="comments-panel__body">{comment.body}</div>
+                    {comment.elementIds.length > 0 && (
+                      <button
+                        className="comments-panel__reference"
+                        onClick={() =>
+                          showReferencedElements(comment.elementIds)
+                        }
+                      >
+                        {t("app.showReferencedElements", {
+                          count: comment.elementIds.length,
+                        })}
+                      </button>
+                    )}
                     {isOwn && (
                       <div className="comments-panel__actions">
                         <button

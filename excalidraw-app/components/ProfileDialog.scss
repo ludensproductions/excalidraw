@@ -202,4 +202,23 @@ html.dark .profile-dialog {
   .profile-dialog__error {
     color: #ff8f8a;
   }
+
+  // account deletion, kept apart as a risk zone (RD-606)
+  &__danger {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(220, 38, 38, 0.35);
+  }
+
+  &__danger-title {
+    margin: 0 0 0.35rem;
+    font-size: 0.95rem;
+    color: #dc2626;
+  }
+
+  &__danger-button {
+    border-color: #dc2626 !important;
+    background: transparent !important;
+    color: #dc2626 !important;
+  }
 }

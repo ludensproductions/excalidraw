@@ -784,9 +784,50 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       const status = await SharedBoardsStore.getRoomStatus(roomId, roomKey);
       if (status !== "active" && this.portal.roomId === roomId) {
         await this.handleClosedCollaboration();
+        return;
       }
+      await this.syncReadOnlyWithOwner(roomId, roomKey, { notify: true });
     } catch (error) {
       console.warn("Shared room status check failed:", error);
+    }
+  };
+
+  /** The owner can switch a member between editing and view only from the
+   *  share dialog (RD-602); the member's stored permission wins over the
+   *  link they joined with. */
+  private syncReadOnlyWithOwner = async (
+    roomId: string,
+    roomKey: string,
+    opts?: { notify?: boolean },
+  ) => {
+    if (this.isOwnerSession) {
+      return;
+    }
+    const member = await SharedBoardsStore.getCurrentMemberByRoom(
+      roomId,
+      roomKey,
+    );
+    if (
+      !member ||
+      member.readOnly === this.isReadOnly ||
+      this.portal.roomId !== roomId
+    ) {
+      return;
+    }
+    this.isReadOnly = member.readOnly;
+    appJotaiStore.set(isReadOnlySessionAtom, member.readOnly);
+    this.excalidrawAPI.updateScene({
+      appState: { viewModeEnabled: member.readOnly },
+      captureUpdate: CaptureUpdateAction.NEVER,
+    });
+    if (opts?.notify) {
+      void appDialog.toast({
+        title: t(
+          member.readOnly
+            ? "app.permissionChangedToViewOnly"
+            : "app.permissionChangedToEdit",
+        ),
+      });
     }
   };
 
@@ -798,6 +839,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.isHandlingClosedCollaboration = true;
     const roomId = this.portal.roomId;
     const roomKey = this.portal.roomKey;
+    let wasRemoved = false;
 
     // Every "closed" signal is confirmed with the backend first: a failed
     // request (expired session after the tab slept, network blip, 5xx) used
@@ -817,6 +859,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         this.isHandlingClosedCollaboration = false;
         return;
       }
+      wasRemoved = status === "no_access";
     }
 
     dashboardState.setAutoSaveSuppressed(true);
@@ -831,8 +874,14 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.destroySocketClient();
     appJotaiStore.set(activeBoardAtom, { id: null, name: null });
     await appDialog.alert({
-      title: t("app.collaborationClosedTitle"),
-      text: t("app.collaborationClosedText"),
+      title: t(
+        wasRemoved
+          ? "app.removedFromBoardTitle"
+          : "app.collaborationClosedTitle",
+      ),
+      text: t(
+        wasRemoved ? "app.removedFromBoardText" : "app.collaborationClosedText",
+      ),
       icon: "warning",
     });
     if (roomId) {
@@ -844,6 +893,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private handleUnavailableCollaborationLink = async (opts?: {
     /** the backend couldn't be reached, so the room state is unknown */
     unreachable?: boolean;
+    /** the owner removed the user from the board (RD-602) */
+    removed?: boolean;
   }) => {
     if (this.isHandlingClosedCollaboration) {
       return;
@@ -862,6 +913,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             title: t("app.collaborationUnreachableTitle"),
             text: t("serverErrors.network"),
             icon: "error",
+          }
+        : opts?.removed
+        ? {
+            title: t("app.removedFromBoardTitle"),
+            text: t("app.removedFromBoardText"),
+            icon: "warning",
           }
         : {
             title: t("app.collaborationClosedTitle"),
@@ -1048,8 +1105,25 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         return null;
       }
       if (!joined) {
-        await this.handleUnavailableCollaborationLink();
+        const status = await SharedBoardsStore.getRoomStatus(
+          roomId,
+          roomKey,
+        ).catch(() => null);
+        await this.handleUnavailableCollaborationLink({
+          removed: status === "no_access",
+        });
         return null;
+      }
+      // a permission set by the owner wins over the link used (RD-602)
+      if (!this.isOwnerSession) {
+        const member = await SharedBoardsStore.getCurrentMemberByRoom(
+          roomId,
+          roomKey,
+        ).catch(() => null);
+        if (member) {
+          this.isReadOnly = member.readOnly;
+          appJotaiStore.set(isReadOnlySessionAtom, member.readOnly);
+        }
       }
     } else {
       await SharedBoardsStore.joinOrCreate({

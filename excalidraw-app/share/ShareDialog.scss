@@ -55,6 +55,51 @@
       }
     }
 
+    // members of the shared board, owner only (RD-602)
+    &__members {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+
+      &__title {
+        font-weight: 600;
+        font-size: 0.875rem;
+      }
+
+      &__empty {
+        margin: 0;
+        font-size: 0.8125rem;
+        color: var(--color-gray-60, var(--text-secondary-color));
+      }
+
+      &__row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      &__name {
+        flex: 1 1 8rem;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.875rem;
+      }
+
+      &__remove {
+        border: 1px solid var(--color-danger, #dc2626);
+        border-radius: 0.375rem;
+        padding: 0.3rem 0.6rem;
+        background: transparent;
+        color: var(--color-danger, #dc2626);
+        font: inherit;
+        font-size: 0.8125rem;
+        cursor: pointer;
+      }
+    }
+
     &__picker {
       font-family: "Assistant";
 
@@ -112,6 +157,10 @@
 
       &__editName {
         flex: 0 0 auto;
+      }
+
+      &__qrMode {
+        align-self: center;
       }
 
       &__qrcode {

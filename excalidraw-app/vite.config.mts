@@ -24,7 +24,16 @@ export default defineConfig(({ mode }) => {
       host: isDockerDev || undefined,
       // open the browser
       open: !isDockerDev,
-      watch: isDockerDev ? { usePolling: true, interval: 300 } : undefined,
+      // one polling round over the bind mount takes seconds: a short interval
+      // keeps Vite's event loop busy and slows every request
+      watch: isDockerDev
+        ? {
+            usePolling: true,
+            interval: 1000,
+            binaryInterval: 3000,
+            ignored: ["**/build/**", "**/dev-dist/**"],
+          }
+        : undefined,
       proxy: {
         "/auth/v1": devProxyTarget,
         "/rest/v1": devProxyTarget,

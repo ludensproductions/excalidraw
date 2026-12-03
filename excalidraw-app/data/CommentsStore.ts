@@ -21,6 +21,8 @@ export interface BoardComment {
   userId: string;
   authorName: string;
   body: string;
+  /** board elements the comment points at (RD-601) */
+  elementIds: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -39,6 +41,7 @@ const rowToComment = (
   userId: row.owner_id as string,
   authorName: (row.author_name ?? "Usuario") as string,
   body: row.body as string,
+  elementIds: (row.element_ids ?? []) as string[],
   createdAt: new Date(row.created_at as string).getTime(),
   updatedAt: new Date(row.updated_at as string).getTime(),
 });
@@ -72,6 +75,7 @@ export const CommentsStore = {
     target: CommentTarget;
     body: string;
     authorName: string;
+    elementIds?: string[];
   }): Promise<BoardComment> {
     const {
       data: { user },
@@ -85,6 +89,7 @@ export const CommentsStore = {
       owner_id: user.id,
       author_name: params.authorName,
       body: params.body,
+      element_ids: params.elementIds ?? [],
     };
 
     const { data, error } = await supabase

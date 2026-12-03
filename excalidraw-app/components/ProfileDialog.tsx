@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   changePassword,
+  deleteAccount,
+  sendAccountDeletionCode,
   updateCurrentProfile,
   type AuthUser,
 } from "../auth/authStore";
@@ -17,6 +19,9 @@ import {
   validateUsername,
 } from "../auth/authValidation";
 import { AVATAR_TYPES, fileToAvatar } from "../auth/avatar";
+import { appDialog } from "../appDialog";
+import { destroyCollabRoomInFirebase } from "../data/firebase";
+import { SharedBoardsStore } from "../data/SharedBoardsStore";
 import { getErrorMessage } from "../errorMessages";
 
 import "../appDialog.scss";
@@ -46,6 +51,10 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   const [visibleField, setVisibleField] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // account deletion (RD-606): "idle" -> code emailed -> deleting
+  const [deletionStep, setDeletionStep] = useState<"idle" | "codeSent">("idle");
+  const [deletionCode, setDeletionCode] = useState("");
+  const [deletionError, setDeletionError] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -137,6 +146,45 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
       onSaved(updatedUser);
     } catch (error) {
       setError(getErrorMessage(error));
+      setSaving(false);
+    }
+  };
+
+  const requestDeletionCode = async () => {
+    setDeletionError(null);
+    setSaving(true);
+    try {
+      await sendAccountDeletionCode();
+      setDeletionStep("codeSent");
+    } catch (error) {
+      setDeletionError(getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDeletion = async () => {
+    if (!deletionCode.trim()) {
+      setDeletionError(t("profile.deleteAccount.codeRequired"));
+      return;
+    }
+    setDeletionError(null);
+    setSaving(true);
+    try {
+      await deleteAccount(deletionCode, async (userId) => {
+        // the rooms' scene rows go with the account; their files are in
+        // storage, which only the storage API can remove
+        const owned = (await SharedBoardsStore.getAll()).filter(
+          (board) => board.createdBy === userId,
+        );
+        await Promise.all(
+          owned.map((board) => destroyCollabRoomInFirebase(board.roomId)),
+        );
+      });
+      onClose();
+      void appDialog.toast({ title: t("profile.deleteAccount.deleted") });
+    } catch (error) {
+      setDeletionError(getErrorMessage(error));
       setSaving(false);
     }
   };
@@ -346,6 +394,78 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
           </button>
         </div>
       </form>
+
+      <section
+        className="profile-dialog__danger"
+        aria-labelledby="profile-delete-title"
+      >
+        <h3 id="profile-delete-title" className="profile-dialog__danger-title">
+          {t("profile.deleteAccount.title")}
+        </h3>
+        <p className="profile-dialog__hint">
+          {t("profile.deleteAccount.consequences")}
+        </p>
+        {deletionStep === "idle" ? (
+          <button
+            type="button"
+            className="app-swal__button profile-dialog__danger-button"
+            onClick={() => void requestDeletionCode()}
+            disabled={saving}
+          >
+            {t("profile.deleteAccount.sendCode")}
+          </button>
+        ) : (
+          <>
+            <p className="profile-dialog__hint">
+              {t("profile.deleteAccount.codeSent", { email: user.email })}
+            </p>
+            <div className="profile-dialog__field">
+              <label htmlFor="profile-delete-code">
+                {t("profile.deleteAccount.code")}
+              </label>
+              <input
+                id="profile-delete-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={deletionCode}
+                onChange={(event) =>
+                  setDeletionCode(event.target.value.replace(/\D/g, ""))
+                }
+                maxLength={10}
+                disabled={saving}
+              />
+            </div>
+            <div className="app-swal__actions profile-dialog__actions">
+              <button
+                type="button"
+                className="app-swal__button"
+                onClick={() => {
+                  setDeletionStep("idle");
+                  setDeletionCode("");
+                  setDeletionError(null);
+                }}
+                disabled={saving}
+              >
+                {t("app.cancel")}
+              </button>
+              <button
+                type="button"
+                className="app-swal__button profile-dialog__danger-button"
+                onClick={() => void confirmDeletion()}
+                disabled={saving}
+              >
+                {t("profile.deleteAccount.confirm")}
+              </button>
+            </div>
+          </>
+        )}
+        {deletionError && (
+          <p className="profile-dialog__error" role="alert">
+            {deletionError}
+          </p>
+        )}
+      </section>
     </dialog>
   );
 };

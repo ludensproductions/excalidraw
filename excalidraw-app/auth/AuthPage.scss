@@ -133,6 +133,21 @@
     @media (max-width: 531px) {
       display: block;
     }
+
+    &--visible {
+      display: block;
+    }
+  }
+
+  &__field-error {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: #dc2626;
+  }
+
+  &__field input[aria-invalid="true"] {
+    border-color: #dc2626;
   }
 
   &__error {
@@ -343,6 +358,14 @@
 
   .auth-page__hint {
     color: #9ca3af;
+  }
+
+  .auth-page__field-error {
+    color: #f87171;
+  }
+
+  .auth-page__field input[aria-invalid="true"] {
+    border-color: #f87171;
   }
 
   .auth-page__error {

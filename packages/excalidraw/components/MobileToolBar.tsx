@@ -364,7 +364,7 @@ export const MobileToolBar = ({
       <DropdownMenu open={isOtherShapesMenuOpen}>
         <DropdownMenu.Trigger
           className={clsx(
-            "App-toolbar__extra-tools-trigger App-toolbar__extra-tools-trigger--mobile",
+            "App-toolbar__extra-tools-trigger App-toolbar__extra-tools-trigger--mobile App-toolbar__extra-tools-trigger--hasOptions",
             {
               "App-toolbar__extra-tools-trigger--selected":
                 extraToolSelected || isOtherShapesMenuOpen,

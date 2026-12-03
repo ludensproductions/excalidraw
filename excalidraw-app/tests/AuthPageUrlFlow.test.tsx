@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 
 import type { AuthEmailFlowResult } from "../auth/authStore";
@@ -108,5 +108,16 @@ describe("auth page opened with a session in the URL", () => {
     await fail();
     expect(isLoaderVisible()).toBe(false);
     expect(screen.getByText("nope")).toBeTruthy();
+  });
+
+  it("asks for the empty fields instead of signing in (RD-592)", async () => {
+    open("/");
+    await act(async () => {
+      fireEvent.click(screen.getByText("auth.actions.login"));
+    });
+    expect(screen.getByText("auth.errors.emailRequired")).toBeTruthy();
+    expect(screen.getByText("auth.errors.passwordRequired")).toBeTruthy();
+    // no generic error from the sign-in request
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

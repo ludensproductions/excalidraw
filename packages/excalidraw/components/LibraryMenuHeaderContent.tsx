@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { useCallback, useState } from "react";
 
-import { muteFSAbortError } from "@excalidraw/common";
+import { isIOS, muteFSAbortError } from "@excalidraw/common";
 
 import { useUIAppState } from "../context/ui-appState";
 import { fileOpen } from "../data/filesystem";
@@ -160,11 +160,10 @@ export const LibraryDropdownMenuButton: React.FC<{
       await library.updateLibrary({
         libraryItems: fileOpen({
           description: t("library.importDialogDescription"),
-          // ToDo: Be over-permissive until https://bugs.webkit.org/show_bug.cgi?id=34442
-          // gets resolved. Else, iOS users cannot open `.excalidraw` files.
-          /*
-            extensions: [".json", ".excalidrawlib"],
-            */
+          // the picker only offers library files (RD-583). Not on iOS, which
+          // greys out unknown extensions like `.excalidrawlib`:
+          // https://bugs.webkit.org/show_bug.cgi?id=34442
+          extensions: isIOS ? undefined : ["excalidrawlib", "json"],
         }),
         merge: true,
         openLibraryMenu: true,

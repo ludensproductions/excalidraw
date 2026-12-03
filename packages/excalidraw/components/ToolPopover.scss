@@ -15,4 +15,21 @@
   &:focus {
     outline: none;
   }
+
+  // small corner triangle, like Photoshop/Illustrator tool groups (RD-600)
+  .ToolIcon--hasOptions .ToolIcon__icon,
+  .App-toolbar__extra-tools-trigger--hasOptions {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      right: 3px;
+      bottom: 3px;
+      border-left: 4px solid transparent;
+      border-bottom: 4px solid currentColor;
+      opacity: 0.6;
+      pointer-events: none;
+    }
+  }
 }

@@ -8,7 +8,7 @@ import React, {
 } from "react";
 
 import { THEME, exportToBlob } from "@excalidraw/excalidraw";
-import { t } from "@excalidraw/excalidraw/i18n";
+import { getLanguage, t } from "@excalidraw/excalidraw/i18n";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowDownAZ,
@@ -68,24 +68,27 @@ import type { AuthUser } from "../auth/authStore";
 import type { DrawingRecord } from "../data/DrawingsStore";
 import type { SharedBoard } from "../data/SharedBoardsStore";
 
-const formatDate = (ts: number): string => {
-  const d = new Date(ts);
-  const now = Date.now();
-  const diff = now - ts;
+// `edited` labels the date as the board's last edit (RD-611)
+export const formatDate = (ts: number, edited = false): string => {
+  const diff = Date.now() - ts;
   if (diff < 60_000) {
-    return t("app.justNow");
+    return t(edited ? "app.editedJustNow" : "app.justNow");
   }
   if (diff < 3_600_000) {
-    return t("app.minutesAgo", { count: Math.floor(diff / 60_000) });
+    const count = Math.floor(diff / 60_000);
+    return t(edited ? "app.editedMinutesAgo" : "app.minutesAgo", { count });
   }
   if (diff < 86_400_000) {
-    return t("app.hoursAgo", { count: Math.floor(diff / 3_600_000) });
+    const count = Math.floor(diff / 3_600_000);
+    return t(edited ? "app.editedHoursAgo" : "app.hoursAgo", { count });
   }
-  return d.toLocaleDateString(undefined, {
-    month: "short",
+  // always with the year, in the app's language: "14 oct 2026"
+  const date = new Date(ts).toLocaleDateString(getLanguage().code, {
     day: "numeric",
-    year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined,
+    month: "short",
+    year: "numeric",
   });
+  return edited ? t("app.editedOn", { date }) : date;
 };
 
 const PencilIcon = () => (
@@ -337,7 +340,7 @@ const BoardCard: React.FC<BoardCardProps> = ({
           {board.name}
         </span>
         <span className="dashboard__card-date">
-          {formatDate(board.updatedAt)}
+          {formatDate(board.updatedAt, true)}
         </span>
       </div>
       <div className="dashboard__card-actions">

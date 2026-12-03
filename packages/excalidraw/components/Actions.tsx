@@ -1180,6 +1180,9 @@ export const ShapesSwitcher = ({
       <DropdownMenu open={isExtraToolsMenuOpen}>
         <DropdownMenu.Trigger
           className={clsx("App-toolbar__extra-tools-trigger", {
+            // tablet: same "more tools" corner mark as the mobile toolbar (RD-600)
+            "App-toolbar__extra-tools-trigger--hasOptions":
+              isCompactStylesPanel,
             "App-toolbar__extra-tools-trigger--selected":
               frameToolSelected ||
               embeddableToolSelected ||
