@@ -10,9 +10,25 @@ import { useEditorInterface } from "../App";
 import { activeEyeDropperAtom } from "../EyeDropper";
 import { eyeDropperIcon } from "../icons";
 
-import { activeColorPickerSectionAtom } from "./colorPickerUtils";
+import {
+  activeColorPickerSectionAtom,
+  isNativeEyeDropperSupported,
+  resolveScreenColor,
+} from "./colorPickerUtils";
 
 import type { ColorPickerType } from "./colorPickerUtils";
+
+/** `<input type="color">` only takes #rrggbb */
+const toNativeColorValue = (color: string) => {
+  const value = color.toLowerCase();
+  if (/^#[0-9a-f]{6}/.test(value)) {
+    return value.slice(0, 7);
+  }
+  const short = value.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/);
+  return short
+    ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`
+    : "#000000";
+};
 
 export const ColorInput = ({
   color,
@@ -20,12 +36,17 @@ export const ColorInput = ({
   label,
   colorPickerType,
   placeholder,
+  theme = "light",
+  sceneColors = [],
 }: {
   color: string;
   onChange: (color: string) => void;
   label: string;
   colorPickerType: ColorPickerType;
   placeholder?: string;
+  /** to read back colors the browser eye dropper takes from the canvas */
+  theme?: string;
+  sceneColors?: readonly string[];
 }) => {
   const editorInterface = useEditorInterface();
   const [innerValue, setInnerValue] = useState(color);
@@ -95,6 +116,19 @@ export const ColorInput = ({
         }}
         placeholder={placeholder}
       />
+      {/* the system color picker, for any shade (RD-579) */}
+      <label
+        className="color-picker__native-input"
+        title={t("colorPicker.customColor")}
+      >
+        <input
+          type="color"
+          tabIndex={-1}
+          aria-label={t("colorPicker.customColor")}
+          value={toNativeColorValue(color)}
+          onChange={(event) => changeColor(event.target.value)}
+        />
+      </label>
       {/* TODO reenable on mobile with a better UX */}
       {editorInterface.formFactor !== "phone" && (
         <>
@@ -110,7 +144,21 @@ export const ColorInput = ({
             className={clsx("excalidraw-eye-dropper-trigger", {
               selected: eyeDropperState,
             })}
-            onClick={() =>
+            onClick={() => {
+              // the browser's own dropper also reads menus and panels,
+              // not only the canvas (RD-578)
+              if (isNativeEyeDropperSupported()) {
+                setEyeDropperState(null);
+                new (window as any).EyeDropper()
+                  .open()
+                  .then(({ sRGBHex }: { sRGBHex: string }) =>
+                    onChange(resolveScreenColor(sRGBHex, theme, sceneColors)),
+                  )
+                  .catch(() => {
+                    // cancelled with Escape
+                  });
+                return;
+              }
               setEyeDropperState((s) =>
                 s
                   ? null
@@ -119,11 +167,11 @@ export const ColorInput = ({
                       onSelect: (color) => onChange(color),
                       colorPickerType,
                     },
-              )
-            }
+              );
+            }}
             title={`${t(
               "labels.eyeDropper",
-            )} — ${KEYS.I.toLocaleUpperCase()} or ${getShortcutKey("Alt")} `}
+            )} — ${KEYS.I.toLocaleUpperCase()} / ${getShortcutKey("Alt")}`}
           >
             {eyeDropperIcon}
           </div>

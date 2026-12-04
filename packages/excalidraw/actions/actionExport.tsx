@@ -24,6 +24,7 @@ import { isImageFileHandle } from "../data/blob";
 import { nativeFileSystemSupported } from "../data/filesystem";
 
 import { resaveAsImageWithScene } from "../data/resave";
+import { getSceneFileErrorMessage } from "../errors";
 
 import { t } from "../i18n";
 import { getSelectedElements, isSomeElementSelected } from "../scene";
@@ -466,7 +467,12 @@ export const actionLoadScene = register({
       }
       return {
         elements,
-        appState: { ...appState, errorMessage: error.message },
+        // the loaders throw English internals ("Error: invalid file"); show
+        // the same texts as dropping the file does (RD-618)
+        appState: {
+          ...appState,
+          errorMessage: getSceneFileErrorMessage(error),
+        },
         files: app.files,
         captureUpdate: CaptureUpdateAction.EVENTUALLY,
       };

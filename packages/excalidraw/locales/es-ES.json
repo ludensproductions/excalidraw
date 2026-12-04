@@ -153,7 +153,7 @@
     "sidebarLock": "Mantener barra lateral abierta",
     "selectAllElementsInFrame": "Seleccionar todos los elementos en el marco",
     "removeAllElementsFromFrame": "Eliminar todos los elementos del marco",
-    "eyeDropper": "Seleccionar un color del lienzo",
+    "eyeDropper": "Tomar un color con el gotero",
     "prompt": "Prompt",
     "followUs": "Síguenos",
     "discordChat": "Chat interno",
@@ -246,6 +246,7 @@
     "zenMode": "Modo Zen",
     "objectsSnapMode": "Ajustar a los objetos",
     "exitZenMode": "Salir del modo Zen",
+    "exitViewMode": "Salir del modo presentación",
     "cancel": "Cancelar",
     "saveLibNames": "Guardar nombres y salir",
     "clear": "Borrar",
@@ -261,7 +262,7 @@
     "clearReset": "Esto limpiará todo el lienzo. ¿Estás seguro?",
     "couldNotCreateShareableLink": "No se pudo crear la copia.",
     "couldNotCreateShareableLinkTooBig": "No se pudo crear la copia: el tablero es demasiado grande",
-    "couldNotLoadInvalidFile": "No se pudo cargar el archivo no válido",
+    "couldNotLoadInvalidFile": "No se pudo abrir el archivo: está dañado o no es un tablero válido. Solo se admiten archivos .excalidraw, como los que se generan con «Guardar en el disco».",
     "importBackendFailed": "La importación falló.",
     "cannotExportEmptyCanvas": "No se puede exportar un lienzo vacío",
     "couldNotCopyToClipboard": "No se pudo copiar al portapapeles.",
@@ -274,7 +275,9 @@
     "errorRemovingFromLibrary": "No se pudo quitar el elemento de la biblioteca",
     "confirmAddLibrary": "Esto añadirá {{numShapes}} forma(s) a tu biblioteca. ¿Estás seguro?",
     "imageDoesNotContainScene": "Esta imagen no parece contener datos de tablero. ¿Ha habilitado la inserción del tablero durante la exportación?",
-    "cannotRestoreFromImage": "No se pudo restaurar el tablero desde este archivo de imagen",
+    "sceneFileNotSupported": "Este tipo de archivo no es compatible. Solo se admiten archivos .excalidraw de hasta {{max}} MB, como los que se generan con «Guardar en el disco».",
+    "sceneFileTooBig": "El tablero pesa {{size}} MB y el máximo permitido es de {{max}} MB. Si tiene imágenes muy pesadas, quítalas o redúcelas y vuelve a guardarlo en el disco.",
+    "cannotRestoreFromImage": "Esta imagen no contiene un tablero, así que no se puede abrir. Para agregarla a tu dibujo, usa la herramienta Imagen (máximo 4 MB).",
     "invalidSceneUrl": "No se ha podido importar el tablero desde la URL proporcionada. Está mal formada, o no contiene datos de Excalidraw JSON válidos.",
     "resetLibrary": "Esto borrará tu biblioteca. ¿Estás seguro?",
     "removeItemsFromsLibrary": "¿Eliminar {{count}} elemento(s) de la biblioteca?",
@@ -607,10 +610,15 @@
     "color": "Color",
     "mostUsedCustomColors": "Colores personalizados más utilizados",
     "colors": "Colores",
-    "shades": "Sombras",
-    "hexCode": "Código Hexadecimal",
-    "noShades": "No hay sombras disponibles para este color",
-    "shade": "Sombra"
+    "shades": "Tonos",
+    "hexCode": "Código hexadecimal",
+    "noShades": "No hay tonos disponibles para este color",
+    "shade": "Tono",
+    "customColor": "Elegir cualquier color",
+    "favorites": "Favoritos",
+    "addFavorite": "☆ Guardar",
+    "removeFavorite": "★ Quitar",
+    "noFavorites": "Guarda aquí hasta {{max}} colores para tenerlos a la mano."
   },
   "overwriteConfirm": {
     "action": {
@@ -629,7 +637,7 @@
       "loadFromFile": {
         "title": "Cargar desde un archivo",
         "button": "Cargar desde un archivo",
-        "description": "Cargando desde un archivo <bold>reemplazará tu contenido actual</bold> <br></br>Puedes primero hacer una copia de seguridad usando una de las siguientes opciones."
+        "description": "Cargar desde un archivo <bold>reemplazará tu contenido actual</bold>.<br></br><bold>Solo se admiten archivos .excalidraw</bold> de hasta {{maxSize}} MB, como los que se generan con «Guardar en el disco».<br></br>Puedes primero hacer una copia de seguridad usando una de las siguientes opciones."
       },
       "shareableLink": {
         "title": "Cargar desde un enlace",

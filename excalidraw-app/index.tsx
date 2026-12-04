@@ -2,13 +2,16 @@ import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { t, setLanguage } from "@excalidraw/excalidraw/i18n";
+import { installTitleTooltips } from "@excalidraw/excalidraw/components/Tooltip";
 
 import ExcalidrawApp from "./App";
 import {
   activeBoardAtom,
   appJotaiStore,
   hasDashboardBackAtom,
+  useAtomValue,
 } from "./app-jotai";
+import { appLangCodeAtom } from "./app-language/language-state";
 import { appDialog } from "./appDialog";
 import { AuthPage } from "./auth/AuthPage";
 import {
@@ -64,6 +67,8 @@ const resolveSignedInView = async (): Promise<AppView> => {
 };
 
 const AppRoot: React.FC = () => {
+  // re-render login and dashboard when the language changes (RD-595)
+  useAtomValue(appLangCodeAtom, { store: appJotaiStore });
   const [user, setUser] = useState<AuthUser | null>(getCurrentUser);
   const [authReady, setAuthReady] = useState<boolean>(isAuthHydrated);
   const [view, setView] = useState<AppView>(() => {
@@ -278,7 +283,7 @@ const AppRoot: React.FC = () => {
     const currentMember = board.members.find((m) => m.userId === user!.id);
     const isReadOnly = currentMember?.readOnly ?? false;
     const suffix = isReadOnly ? ",ro" : "";
-    const roomUrl = `${window.location.origin}${window.location.pathname}#room=${board.roomId},${board.roomKey}${suffix}`;
+    const roomUrl = `${window.location.origin}/#room=${board.roomId},${board.roomKey}${suffix}`;
     window.history.pushState({}, "", roomUrl);
     setView({ type: "editor", boardId: null, key: Date.now() });
   };
@@ -337,6 +342,7 @@ const bootstrap = async () => {
   await setLanguage({ code: getPreferredLanguage(), label: "" });
   document.title = t("app.documentTitle");
   registerSW();
+  installTitleTooltips();
   root.render(
     <StrictMode>
       <AppRoot />

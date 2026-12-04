@@ -374,7 +374,15 @@ export const MobileToolBar = ({
             setIsOtherShapesMenuOpen(!isOtherShapesMenuOpen);
             setAppState({ openMenu: null, openPopup: null });
           }}
-          title={t("toolBar.extraTools")}
+          title={t(
+            extraToolSelected
+              ? (`toolBar.${activeTool.type}` as
+                  | "toolBar.text"
+                  | "toolBar.frame"
+                  | "toolBar.embeddable"
+                  | "toolBar.laser")
+              : "toolBar.extraTools",
+          )}
           style={{
             width: WIDTH,
             height: WIDTH,

@@ -75,6 +75,70 @@ const updateTooltip = (
   updateTooltipPosition(tooltip, itemRect);
 };
 
+// RD-575: show every native `title` (mouse hover) with the same black bubble
+// as <Tooltip> (undo/redo). The title is stashed while hovered so the browser
+// doesn't draw its own tooltip too, and put back on leave.
+let titleTooltipsInstalled = false;
+export const installTitleTooltips = () => {
+  if (titleTooltipsInstalled) {
+    return;
+  }
+  titleTooltipsInstalled = true;
+
+  let current: HTMLElement | null = null;
+  let stashed = "";
+  const show = (el: HTMLElement) => {
+    const tooltip = getTooltipDiv();
+    updateTooltip(el as HTMLDivElement, tooltip, stashed, false);
+    tooltip.style.maxWidth = "30ch";
+    updateTooltipPosition(tooltip, el.getBoundingClientRect());
+  };
+
+  // React may rewrite the title while hovered (e.g. "more tools" → "Lasso")
+  const observer = new MutationObserver(() => {
+    const title = current?.getAttribute("title");
+    if (current && title) {
+      stashed = title;
+      current.removeAttribute("title");
+      show(current);
+    }
+  });
+
+  const hide = () => {
+    observer.disconnect();
+    if (current && !current.hasAttribute("title")) {
+      current.setAttribute("title", stashed);
+    }
+    current = null;
+    getTooltipDiv().classList.remove("excalidraw-tooltip--visible");
+  };
+
+  document.addEventListener("pointerover", (event) => {
+    const target = event.target as Element | null;
+    if (current && current.isConnected && current.contains(target)) {
+      return;
+    }
+    if (current) {
+      hide();
+    }
+    if (event.pointerType !== "mouse" || !target?.closest) {
+      return;
+    }
+    const el = target.closest<HTMLElement>("[title]");
+    const title = el?.getAttribute("title")?.trim();
+    // <Tooltip> wrappers already show their own bubble
+    if (!el || !title || el.closest(".excalidraw-tooltip-wrapper")) {
+      return;
+    }
+    current = el;
+    stashed = title;
+    el.removeAttribute("title");
+    observer.observe(el, { attributes: true, attributeFilter: ["title"] });
+    show(el);
+  });
+  document.documentElement.addEventListener("pointerleave", hide);
+};
+
 type TooltipProps = {
   children: React.ReactNode;
   label: string;

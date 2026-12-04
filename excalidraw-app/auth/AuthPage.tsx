@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { THEME } from "@excalidraw/excalidraw";
 import { t } from "@excalidraw/excalidraw/i18n";
 
+import { PageLanguageSelect } from "../app-language/LanguageList";
 import { useHandleAppTheme } from "../useHandleAppTheme";
 import { getErrorMessage } from "../errorMessages";
 
@@ -464,6 +465,8 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
             </svg>
           )}
         </button>
+        {/* login, sign-up and password screens (RD-595) */}
+        <PageLanguageSelect className="auth-page__language" />
         <h1 className="auth-page__title">{title}</h1>
         <p className="auth-page__subtitle">{subtitle}</p>
         <form className="auth-page__form" onSubmit={handleSubmit} noValidate>

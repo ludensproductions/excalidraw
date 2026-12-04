@@ -47,6 +47,15 @@ describe("language detector", () => {
     expect(getPreferredLanguage()).toBe("es-ES");
   });
 
+  it("drops a language the app no longer offers, like French (RD-599)", () => {
+    window.localStorage.setItem("i18nextLng", "fr-FR");
+    setNavigatorLanguages("es-MX", ["es-MX"]);
+    expect(getPreferredLanguage()).toBe("es-ES");
+
+    setNavigatorLanguages("fr-FR", ["fr-FR"]);
+    expect(getPreferredLanguage()).toBe("en");
+  });
+
   it("falls back to English when the browser language is unsupported", () => {
     setNavigatorLanguages("xx-YY", ["xx-YY"]);
 

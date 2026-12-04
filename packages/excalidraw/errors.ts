@@ -1,4 +1,4 @@
-import { isLocalizedText, t } from "./i18n";
+import { getLanguage, isLocalizedText, t } from "./i18n";
 
 import type fallbackLangData from "./locales/en.json";
 
@@ -36,6 +36,54 @@ export class ImageSceneDataError extends Error {
     this.code = code;
   }
 }
+
+/** a file that isn't a board, by its extension (RD-618) */
+export class SceneFileNotSupportedError extends Error {
+  constructor() {
+    super("Scene file not supported");
+  }
+}
+
+/** a board file too heavy to open (RD-618) */
+export class SceneFileTooBigError extends Error {
+  constructor(public size: number) {
+    super("Scene file too big");
+  }
+}
+
+export const MAX_SCENE_FILE_SIZE_BYTES = 25 * 1024 * 1024;
+
+/** checks the type first and then the size, so an incompatible file is
+ *  never reported as just too big (RD-618). Files with no name (share
+ *  target, launch queue) skip the type check and are parsed as usual. */
+export const assertSceneFile = (file: Blob, extensions: string[]) => {
+  const name = ((file as File).name ?? "").toLowerCase();
+  if (name && !extensions.some((ext) => name.endsWith(ext))) {
+    throw new SceneFileNotSupportedError();
+  }
+  if (file.size > MAX_SCENE_FILE_SIZE_BYTES) {
+    throw new SceneFileTooBigError(file.size);
+  }
+};
+
+const formatMB = (bytes: number) =>
+  new Intl.NumberFormat(getLanguage().code, {
+    maximumFractionDigits: 1,
+  }).format(bytes / 1024 / 1024);
+
+/** what to tell the user when a board file can't be opened (RD-618) */
+export const getSceneFileErrorMessage = (error: unknown) => {
+  const max = formatMB(MAX_SCENE_FILE_SIZE_BYTES);
+  if (error instanceof SceneFileNotSupportedError) {
+    return t("alerts.sceneFileNotSupported", { max });
+  }
+  if (error instanceof SceneFileTooBigError) {
+    return t("alerts.sceneFileTooBig", { size: formatMB(error.size), max });
+  }
+  return error instanceof ImageSceneDataError
+    ? t("alerts.cannotRestoreFromImage")
+    : t("alerts.couldNotLoadInvalidFile");
+};
 
 type WorkerErrorCodes = "WORKER_URL_NOT_DEFINED" | "WORKER_IN_THE_MAIN_CHUNK";
 

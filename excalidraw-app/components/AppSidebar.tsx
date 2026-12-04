@@ -1,11 +1,36 @@
-import { DefaultSidebar, Sidebar, useI18n } from "@excalidraw/excalidraw";
+import {
+  DefaultSidebar,
+  Sidebar,
+  useExcalidrawAPI,
+  useI18n,
+} from "@excalidraw/excalidraw";
 import { messageCircleIcon } from "@excalidraw/excalidraw/components/icons";
+import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
+import { DEFAULT_SIDEBAR, LIBRARY_SIDEBAR_TAB } from "@excalidraw/common";
 import { useEffect } from "react";
 
 import { CommentsPanel } from "./CommentsPanel";
 
+const COMMENTS_TAB = "comments";
+
+/** The editor hides its sidebar button in view mode; read-only collaborators
+ *  still need to open the comments (RD-596). */
+export const ViewModeCommentsTrigger = () => {
+  const { t } = useI18n();
+  return (
+    <Sidebar.Trigger
+      name={DEFAULT_SIDEBAR.name}
+      tab={COMMENTS_TAB}
+      icon={messageCircleIcon}
+      title={t("app.comments")}
+    />
+  );
+};
+
 export const AppSidebar = () => {
   const { t, langCode } = useI18n();
+  const { viewModeEnabled, openSidebar } = useUIAppState();
+  const excalidrawAPI = useExcalidrawAPI();
 
   // index.tsx only sets it on load: keep the tab title in the language picked
   // in the editor (RD-581)
@@ -13,14 +38,30 @@ export const AppSidebar = () => {
     document.title = t("app.documentTitle");
   }, [t, langCode]);
 
+  // the library tab is hidden in view mode: if it was open when the owner
+  // switched this person to read-only, show the comments instead (RD-596)
+  useEffect(() => {
+    if (
+      viewModeEnabled &&
+      openSidebar?.name === DEFAULT_SIDEBAR.name &&
+      (!openSidebar.tab || openSidebar.tab === LIBRARY_SIDEBAR_TAB)
+    ) {
+      excalidrawAPI?.updateScene({
+        appState: {
+          openSidebar: { name: DEFAULT_SIDEBAR.name, tab: COMMENTS_TAB },
+        },
+      });
+    }
+  }, [viewModeEnabled, openSidebar, excalidrawAPI]);
+
   return (
     <DefaultSidebar>
       <DefaultSidebar.TabTriggers>
-        <Sidebar.TabTrigger tab="comments" title={t("app.comments")}>
+        <Sidebar.TabTrigger tab={COMMENTS_TAB} title={t("app.comments")}>
           {messageCircleIcon}
         </Sidebar.TabTrigger>
       </DefaultSidebar.TabTriggers>
-      <Sidebar.Tab tab="comments">
+      <Sidebar.Tab tab={COMMENTS_TAB}>
         <CommentsPanel />
       </Sidebar.Tab>
     </DefaultSidebar>

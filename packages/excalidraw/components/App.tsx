@@ -389,7 +389,11 @@ import {
 
 import { Fonts } from "../fonts";
 import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
-import { ImageSceneDataError } from "../errors";
+import {
+  ImageSceneDataError,
+  assertSceneFile,
+  getSceneFileErrorMessage,
+} from "../errors";
 import {
   getSnapLinesAtPointer,
   snapDraggedElements,
@@ -11765,6 +11769,7 @@ class App extends React.Component<AppProps, AppState> {
       const elements = this.scene.getElementsIncludingDeleted();
       let ret;
       try {
+        assertSceneFile(file, [".excalidraw", ".excalidrawlib"]);
         ret = await loadSceneOrLibraryFromBlob(
           file,
           this.state,
@@ -11784,12 +11789,9 @@ class App extends React.Component<AppProps, AppState> {
           });
           return;
         }
-        const errorMessage = imageSceneDataError
-          ? t("alerts.cannotRestoreFromImage")
-          : t("alerts.couldNotLoadInvalidFile");
         this.setState({
           isLoading: false,
-          errorMessage,
+          errorMessage: getSceneFileErrorMessage(error),
         });
       }
       if (!ret) {

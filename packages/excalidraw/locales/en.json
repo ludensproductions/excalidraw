@@ -164,7 +164,7 @@
     "sidebarLock": "Keep sidebar open",
     "selectAllElementsInFrame": "Select all elements in frame",
     "removeAllElementsFromFrame": "Remove all elements from frame",
-    "eyeDropper": "Pick color from canvas",
+    "eyeDropper": "Pick a color with the eyedropper",
     "prompt": "Prompt",
     "followUs": "Follow us",
     "discordChat": "Internal chat",
@@ -246,6 +246,7 @@
     "zenMode": "Zen mode",
     "objectsSnapMode": "Snap to objects",
     "exitZenMode": "Exit zen mode",
+    "exitViewMode": "Exit view mode",
     "cancel": "Cancel",
     "saveLibNames": "Save name(s) and exit",
     "clear": "Clear",
@@ -261,7 +262,7 @@
     "clearReset": "This will clear the whole canvas. Are you sure?",
     "couldNotCreateShareableLink": "Couldn't create shareable link.",
     "couldNotCreateShareableLinkTooBig": "Couldn't create shareable link: the scene is too big",
-    "couldNotLoadInvalidFile": "Couldn't load invalid file",
+    "couldNotLoadInvalidFile": "The file couldn't be opened: it's damaged or isn't a valid board. Only .excalidraw files are allowed, like the ones created with \"Save to disk\".",
     "importBackendFailed": "Importing from backend failed.",
     "cannotExportEmptyCanvas": "Cannot export empty canvas.",
     "couldNotCopyToClipboard": "Couldn't copy to clipboard.",
@@ -274,7 +275,9 @@
     "errorRemovingFromLibrary": "Couldn't remove item from the library",
     "confirmAddLibrary": "This will add {{numShapes}} shape(s) to your library. Are you sure?",
     "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
-    "cannotRestoreFromImage": "Scene couldn't be restored from this image file",
+    "sceneFileNotSupported": "This file type isn't supported. Only .excalidraw files up to {{max}} MB are allowed, like the ones created with \"Save to disk\".",
+    "sceneFileTooBig": "The board is {{size}} MB and the maximum allowed is {{max}} MB. If it has very large images, remove or shrink them and save it to disk again.",
+    "cannotRestoreFromImage": "This image doesn't contain a board, so it can't be opened. To add it to your drawing, use the Image tool (4 MB max).",
     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
     "resetLibrary": "This will clear your library. Are you sure?",
     "removeItemsFromsLibrary": "Delete {{count}} item(s) from library?",
@@ -614,7 +617,12 @@
     "shades": "Shades",
     "hexCode": "Hex code",
     "noShades": "No shades available for this color",
-    "shade": "Shade"
+    "shade": "Shade",
+    "customColor": "Pick any color",
+    "favorites": "Favorites",
+    "addFavorite": "☆ Save",
+    "removeFavorite": "★ Remove",
+    "noFavorites": "Save up to {{max}} colors here to keep them at hand."
   },
   "overwriteConfirm": {
     "action": {
@@ -633,7 +641,7 @@
       "loadFromFile": {
         "title": "Load from file",
         "button": "Load from file",
-        "description": "Loading from a file will <bold>replace your existing content</bold>.<br></br>You can back up your drawing first using one of the options below."
+        "description": "Loading from a file will <bold>replace your existing content</bold>.<br></br><bold>Only .excalidraw files are allowed</bold>, up to {{maxSize}} MB, like the ones created with \"Save to disk\".<br></br>You can back up your drawing first using one of the options below."
       },
       "shareableLink": {
         "title": "Load from link",

@@ -10,6 +10,7 @@ import type { ExcalidrawElement, NonDeleted } from "@excalidraw/element/types";
 import type { MaybePromise } from "@excalidraw/common/utility-types";
 
 import { cleanAppStateForExport, clearAppStateForDatabase } from "../appState";
+import { assertSceneFile } from "../errors";
 
 import { isImageFileHandle, loadFromBlob } from "./blob";
 import { fileOpen, fileSave } from "./filesystem";
@@ -109,6 +110,7 @@ export const loadFromJSON = async (
     // gets resolved. Else, iOS users cannot open `.excalidraw` files.
     // extensions: ["json", "excalidraw", "png", "svg"],
   });
+  assertSceneFile(file, [".excalidraw"]);
   return loadFromBlob(file, localAppState, localElements, file.handle);
 };
 

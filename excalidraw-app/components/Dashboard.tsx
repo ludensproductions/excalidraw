@@ -20,13 +20,17 @@ import {
   faMagnifyingGlass,
   faMoon,
   faPenToSquare,
+  faLanguage,
   faRightFromBracket,
+  faShareNodes,
   faSun,
+  faTableCellsLarge,
   faTrashCan,
   faUser,
   faUserPen,
   faUserShield,
   faUserSlash,
+  faUsersGear,
 } from "@fortawesome/free-solid-svg-icons";
 import {
   getNonDeletedElements,
@@ -59,6 +63,8 @@ import {
 import { loadFilesFromFirebase, loadFromFirebase } from "../data/firebase";
 import { getErrorMessage } from "../errorMessages";
 import { useHandleAppTheme } from "../useHandleAppTheme";
+
+import { PageLanguageSelect } from "../app-language/LanguageList";
 
 import { ProfileDialog } from "./ProfileDialog";
 
@@ -1434,16 +1440,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <button
             className={`dashboard__tab${activeTab === "all" ? " active" : ""}`}
             onClick={() => setActiveTab("all")}
+            title={t("app.myBoards")}
+            aria-label={t("app.myBoards")}
           >
-            {t("app.myBoards")}
+            {/* phones show only the icon (RD-594) */}
+            <FontAwesomeIcon
+              icon={faTableCellsLarge}
+              className="dashboard__tab-icon"
+            />
+            <span className="dashboard__tab-label">{t("app.myBoards")}</span>
           </button>
           <button
             className={`dashboard__tab${
               activeTab === "shared" ? " active" : ""
             }`}
             onClick={() => setActiveTab("shared")}
+            title={t("app.shared")}
+            aria-label={t("app.shared")}
           >
-            {t("app.shared")}
+            <FontAwesomeIcon
+              icon={faShareNodes}
+              className="dashboard__tab-icon"
+            />
+            <span className="dashboard__tab-label">{t("app.shared")}</span>
             {sharedBoards.length > 0 && (
               <span className="dashboard__tab-badge">
                 {sharedBoards.length}
@@ -1456,8 +1475,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 activeTab === "users" ? " active" : ""
               }`}
               onClick={() => setActiveTab("users")}
+              title={t("app.userManagement")}
+              aria-label={t("app.userManagement")}
             >
-              {t("app.userManagement")}
+              <FontAwesomeIcon
+                icon={faUsersGear}
+                className="dashboard__tab-icon"
+              />
+              <span className="dashboard__tab-label">
+                {t("app.userManagement")}
+              </span>
               {managedUsers.length > 0 && (
                 <span className="dashboard__tab-badge">
                   {managedUsers.length}
@@ -1504,6 +1531,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <FontAwesomeIcon icon={isDark ? faSun : faMoon} />
                 {isDark ? t("app.switchToLight") : t("app.switchToDark")}
               </button>
+              {/* RD-595 */}
+              <label className="dashboard__user-menu-language">
+                <FontAwesomeIcon icon={faLanguage} />
+                <PageLanguageSelect />
+              </label>
               <button
                 role="menuitem"
                 className="dashboard__user-menu-logout"

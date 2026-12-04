@@ -229,6 +229,13 @@ const rotateResizeCursor = (cursor: string, angle: number) => {
 /*
  * Returns bi-directional cursor for the element being resized
  */
+// RD-577: circular-arrow cursor over the rotation handle (black with a white
+// outline so it reads on light and dark canvases); "grab" if SVG cursors fail
+const ROTATE_CURSOR_PATH = "M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5";
+export const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${ROTATE_CURSOR_PATH}" stroke="#fff" stroke-width="4.5"/><path d="${ROTATE_CURSOR_PATH}" stroke="#000" stroke-width="2"/></svg>`,
+)}") 12 12, grab`;
+
 export const getCursorForResizingElement = (resizingElement: {
   element?: ExcalidrawElement;
   transformHandleType: MaybeTransformHandleType;
@@ -264,7 +271,7 @@ export const getCursorForResizingElement = (resizingElement: {
       }
       break;
     case "rotation":
-      return "grab";
+      return ROTATE_CURSOR;
   }
 
   if (cursor && element) {

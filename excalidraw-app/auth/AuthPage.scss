@@ -279,6 +279,27 @@
     color: #d1d5db;
   }
 
+  // language picker, left of the theme toggle (RD-595)
+  &__language {
+    position: absolute;
+    top: 1rem;
+    right: 3.5rem;
+    height: 2rem;
+    padding: 0 0.4rem;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 6px;
+    background: transparent;
+    color: #6b7280;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover {
+      border-color: #6965db;
+      color: #6965db;
+    }
+  }
+
   // Theme toggle
   &__theme-toggle {
     position: absolute;
@@ -390,6 +411,13 @@
 
   .auth-page__toggle-separator {
     color: #374151;
+  }
+
+  .auth-page__language {
+    border-color: #2e2e4a;
+    background: #1a1a2e;
+    color: #9ca3af;
+    color-scheme: dark;
   }
 
   .auth-page__theme-toggle {

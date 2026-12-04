@@ -7,6 +7,11 @@ const mocks = vi.hoisted(() => ({ flow: vi.fn() }));
 
 vi.mock("@excalidraw/excalidraw/i18n", () => ({ t: (key: string) => key }));
 
+// it pulls in the real language list, which this i18n mock lacks
+vi.mock("../app-language/LanguageList", () => ({
+  PageLanguageSelect: () => null,
+}));
+
 vi.mock("../errorMessages", () => ({
   translateErrorMessage: (message: string) => message,
   getErrorMessage: (error: Error) => error.message,

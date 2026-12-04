@@ -1196,7 +1196,18 @@ export const ShapesSwitcher = ({
             setIsExtraToolsMenuOpen(!isExtraToolsMenuOpen);
             setAppState({ openMenu: null, openPopup: null });
           }}
-          title={t("toolBar.extraTools")}
+          // RD-576: name the extra tool currently shown on the trigger
+          title={t(
+            frameToolSelected
+              ? "toolBar.frame"
+              : embeddableToolSelected
+              ? "toolBar.embeddable"
+              : laserToolSelected && !app.props.isCollaborating
+              ? "toolBar.laser"
+              : lassoToolSelected
+              ? "toolBar.lasso"
+              : "toolBar.extraTools",
+          )}
         >
           {frameToolSelected
             ? frameToolIcon
@@ -1314,6 +1325,8 @@ export const ExitViewModeButton = ({
   <button
     type="button"
     className="disable-view-mode"
+    title={t("buttons.exitViewMode")}
+    aria-label={t("buttons.exitViewMode")}
     onClick={() => actionManager.executeAction(actionToggleViewMode)}
   >
     {pencilIcon}

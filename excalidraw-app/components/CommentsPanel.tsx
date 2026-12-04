@@ -10,6 +10,7 @@ import {
   useExcalidrawStateValue,
   useI18n,
 } from "@excalidraw/excalidraw";
+import { getLanguage } from "@excalidraw/excalidraw/i18n";
 
 import { activeBoardAtom, useAtomValue } from "../app-jotai";
 import { appDialog } from "../appDialog";
@@ -26,7 +27,8 @@ import type { SharedBoard } from "../data/SharedBoardsStore";
 
 const formatDate = (ts: number): string => {
   const d = new Date(ts);
-  return d.toLocaleString(undefined, {
+  // the language picked in the app, not the browser's (RD-599)
+  return d.toLocaleString(getLanguage().code, {
     month: "short",
     day: "numeric",
     hour: "2-digit",

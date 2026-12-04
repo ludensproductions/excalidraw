@@ -59,6 +59,11 @@
     scrollbar-width: none;
   }
 
+  // tab icons only show on phones (RD-594)
+  &__tab-icon {
+    display: none;
+  }
+
   &__tab {
     padding: 0.4rem 1rem;
     white-space: nowrap;
@@ -177,6 +182,31 @@
 
       &:hover {
         background: #f3f4f6;
+      }
+    }
+
+    // language picker row (RD-595)
+    .dashboard__user-menu-language {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.35rem 0.75rem;
+
+      svg {
+        width: 0.9rem;
+        color: #6b7280;
+      }
+
+      select {
+        flex: 1;
+        padding: 0.3rem 0.4rem;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 0.85rem;
+        cursor: pointer;
       }
     }
 
@@ -323,6 +353,29 @@
 
     &__main {
       padding: 1.5rem 1.25rem;
+    }
+  }
+
+  // phones: tabs become icons and the username hides, so the user menu
+  // never fights the tabs for room (RD-594)
+  @media (max-width: 575.98px) {
+    &__username {
+      display: none;
+    }
+
+    &__tab-label {
+      display: none;
+    }
+
+    &__tab-icon {
+      display: inline-block;
+      width: 1.05rem;
+      height: 1.05rem;
+      vertical-align: middle;
+    }
+
+    &__tab-badge {
+      margin-left: 0.25rem;
     }
   }
 
@@ -875,6 +928,20 @@
 
     button.dashboard__user-menu-logout {
       border-top-color: #2e2e4a;
+    }
+
+    .dashboard__user-menu-language {
+      color: #e1e1f0;
+      color-scheme: dark;
+
+      svg {
+        color: #9ca3af;
+      }
+
+      select {
+        border-color: #2e2e4a;
+        background: #1e1e2e;
+      }
     }
   }
 

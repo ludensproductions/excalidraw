@@ -38,6 +38,7 @@ import DropdownMenuItem from "../dropdownMenu/DropdownMenuItem";
 import DropdownMenuItemCheckbox from "../dropdownMenu/DropdownMenuItemCheckbox";
 import DropdownMenuItemContentRadio from "../dropdownMenu/DropdownMenuItemContentRadio";
 import DropdownMenuSub from "../dropdownMenu/DropdownMenuSub";
+import { MAX_SCENE_FILE_SIZE_BYTES } from "../../errors";
 import { settingsIcon, emptyIcon } from "../icons";
 import {
   boltIcon,
@@ -77,6 +78,7 @@ export const LoadScene = () => {
             i18nKey="overwriteConfirm.modal.loadFromFile.description"
             bold={(text) => <strong>{text}</strong>}
             br={() => <br />}
+            maxSize={MAX_SCENE_FILE_SIZE_BYTES / 1024 / 1024}
           />
         ),
       }))

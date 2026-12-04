@@ -1,7 +1,15 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useI18n } from "@excalidraw/excalidraw";
 
-import { autoSaveStatusAtom, useAtomValue } from "../app-jotai";
+import {
+  activeBoardAtom,
+  autoSaveStatusAtom,
+  useAtomValue,
+} from "../app-jotai";
+import { activeRoomLinkAtom } from "../collab/Collab";
+import { getCollaborationLinkData } from "../data";
+import { SharedBoardsStore } from "../data/SharedBoardsStore";
+import { useRenameBoard } from "../hooks/useRenameBoard";
 import { useSaveBoard } from "../hooks/useSaveBoard";
 
 import "./BoardSaveButton.scss";
@@ -28,6 +36,57 @@ const AUTO_SAVE_LABELS = {
   saved: "app.autoSaveSaved",
   error: "app.autoSaveError",
 } as const;
+
+/** Name of the open board next to "Volver"; its owner clicks it to rename
+ *  (RD-580). Guests of a shared board have no board of their own, so the
+ *  name comes from the shared board. */
+export const BoardTitle: React.FC<{
+  isCollaborating: boolean;
+  isCollabEnabled: boolean;
+}> = (props) => {
+  const { t } = useI18n();
+  const activeBoard = useAtomValue(activeBoardAtom);
+  const activeRoomLink = useAtomValue(activeRoomLinkAtom);
+  const [sharedName, setSharedName] = useState<string | null>(null);
+  const { canRename, renameBoard } = useRenameBoard(props);
+
+  useEffect(() => {
+    const linkData = activeRoomLink
+      ? getCollaborationLinkData(activeRoomLink)
+      : null;
+    if (activeBoard.name || !linkData) {
+      return;
+    }
+    let isCancelled = false;
+    SharedBoardsStore.getByRoom(linkData.roomId, linkData.roomKey)
+      .then((board) => !isCancelled && setSharedName(board?.name ?? null))
+      .catch(() => {
+        // the name is a nicety: no error dialog for it
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeBoard.name, activeRoomLink]);
+
+  const name = activeBoard.name || sharedName;
+  if (!name) {
+    return null;
+  }
+  return canRename ? (
+    <button
+      type="button"
+      className="board-title board-title--editable"
+      title={`${t("app.renameBoard")}: ${name}`}
+      onClick={() => void renameBoard()}
+    >
+      {name}
+    </button>
+  ) : (
+    <span className="board-title" title={name}>
+      {name}
+    </span>
+  );
+};
 
 /** Autosave state of the open board, next to "Volver" (RD-589). */
 export const AutoSaveIndicator: React.FC = () => {
