@@ -406,6 +406,8 @@
     "qrCodeLabel": "Código QR del enlace de colaboración",
     "qrEditMode": "Edición",
     "qrViewOnlyMode": "Solo lectura",
+    "qrViewOnlyCaption": "Este código abre el enlace de solo lectura: quien lo escanee podrá ver el tablero, pero no editarlo.",
+    "qrEditCaption": "Invita a tus amigos a escanear este código para editar el tablero. Quien lo escanee podrá modificarlo.",
     "members": "Personas en el tablero",
     "noMembersYet": "Todavía no se ha unido nadie.",
     "removeMemberTitle": "¿Quitarle el acceso a {{name}}?",
@@ -770,6 +772,7 @@
     "boardDeletedSuccessfully": "Tablero eliminado",
     "delete": "Eliminar",
     "comments": "Comentarios",
+    "unreadComments": "{{count}} comentarios nuevos",
     "refresh": "Actualizar",
     "writeComment": "Escribe un comentario...",
     "comment": "Comentar",
@@ -887,6 +890,7 @@
     "couldNotSaveBoard": "No se pudo guardar el tablero.",
     "couldNotOpenBoard": "No se pudo abrir el tablero",
     "boardUnavailable": "El tablero ya no existe o no tienes acceso a él.",
+    "viewLinkUnavailable": "El enlace de solo lectura no es válido, el tablero compartido ya se cerró o ya no tienes acceso.",
     "documentTitle": "Excalidraw | Tablero colaborativo"
   },
   "auth": {

@@ -195,12 +195,14 @@ export const getCollaborationLink = (data: {
   return `${window.location.origin}/#room=${data.roomId},${data.roomKey}`;
 };
 
-export const getReadOnlyCollaborationLink = (data: {
-  roomId: string;
-  roomKey: string;
-}) => {
-  return `${window.location.origin}/#room=${data.roomId},${data.roomKey},ro`;
+// RD-572: the view-only link carries its own token, not the room key, so it
+// can't be edited into the edit link (see 0025_view_only_links.sql)
+export const getReadOnlyCollaborationLink = (viewToken: string) => {
+  return `${window.location.origin}/#view=${viewToken}`;
 };
+
+export const getViewLinkToken = (hash: string) =>
+  hash.match(/^#view=([a-zA-Z0-9]+)$/)?.[1] ?? null;
 
 /**
  * Decodes shareLink data using the legacy buffer format.

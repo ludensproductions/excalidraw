@@ -8,6 +8,7 @@ import { getErrorMessage } from "../errorMessages";
 
 import {
   beginAuthEmailFlowFromUrl,
+  getEmailVerificationResendWaitSeconds,
   getPasswordResetResendWaitSeconds,
   hasAuthFlowInUrl,
   loginUser,
@@ -140,7 +141,11 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
   // no form while the session in the URL is validated; once signed in it stays
   // hidden until the app replaces this page
   const [isResolvingUrl, setIsResolvingUrl] = useState(hasAuthFlowInUrl);
-  const [passwordResetWaitSeconds, setPasswordResetWaitSeconds] = useState(0);
+  // cooldown of the "resend" button on the forgot/verify screens
+  const [resendWaitSeconds, setResendWaitSeconds] = useState(0);
+  // RD-569: the email typed at sign-up/login is shown read-only on "verify";
+  // stays editable when "verify" comes from a link (email unknown)
+  const [isVerifyEmailLocked, setIsVerifyEmailLocked] = useState(false);
   useEffect(() => {
     // pressing Back at the provider restores this page as it was: loading
     const onPageShow = (event: PageTransitionEvent) => {
@@ -223,14 +228,20 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
       cancelled = true;
     };
   }, [onAuthenticated]);
+  // RD-568: live countdown on both resend screens (it used to only refresh
+  // on the verify screen when pressing the button)
   useEffect(() => {
-    if (mode !== "forgot" || !email) {
-      setPasswordResetWaitSeconds(0);
+    if ((mode !== "forgot" && mode !== "verify") || !email) {
+      setResendWaitSeconds(0);
       return;
     }
 
+    const getWaitSeconds =
+      mode === "forgot"
+        ? getPasswordResetResendWaitSeconds
+        : getEmailVerificationResendWaitSeconds;
     const updateWaitSeconds = () => {
-      setPasswordResetWaitSeconds(getPasswordResetResendWaitSeconds(email));
+      setResendWaitSeconds(getWaitSeconds(email));
     };
 
     updateWaitSeconds();
@@ -271,6 +282,7 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
           setEmail(result.email);
           setPassword("");
           setConfirmPassword("");
+          setIsVerifyEmailLocked(true);
           setMode("verify");
           setMessage(t("auth.messages.verificationEmailSent"));
           return;
@@ -281,12 +293,13 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
       }
       if (mode === "verify") {
         await resendEmailVerification(email);
+        setResendWaitSeconds(getEmailVerificationResendWaitSeconds(email));
         setMessage(t("auth.messages.verificationEmailResent"));
         return;
       }
       if (mode === "forgot") {
         await requestPasswordReset(email);
-        setPasswordResetWaitSeconds(getPasswordResetResendWaitSeconds(email));
+        setResendWaitSeconds(getPasswordResetResendWaitSeconds(email));
         setMessage(t("auth.messages.resetEmailSent"));
         return;
       }
@@ -320,6 +333,7 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
 
       if (nextError === t("auth.errors.emailNotVerified")) {
         setPassword("");
+        setIsVerifyEmailLocked(true);
         setMode("verify");
       }
     } finally {
@@ -375,18 +389,18 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
     ? t("auth.actions.login")
     : mode === "register"
     ? t("auth.actions.register")
+    : (mode === "forgot" || mode === "verify") && resendWaitSeconds > 0
+    ? t("auth.actions.resendRecoveryIn", { seconds: resendWaitSeconds })
     : mode === "forgot"
-    ? passwordResetWaitSeconds > 0
-      ? t("auth.actions.resendRecoveryIn", {
-          seconds: passwordResetWaitSeconds,
-        })
-      : t("auth.actions.sendEmail")
+    ? t("auth.actions.sendEmail")
     : mode === "verify"
     ? t("auth.actions.resendVerification")
     : t("auth.actions.savePassword");
   const shouldConstrainPassword = mode !== "login";
   const isSubmitDisabled =
-    loading || (mode === "forgot" && passwordResetWaitSeconds > 0);
+    loading ||
+    ((mode === "forgot" || mode === "verify") && resendWaitSeconds > 0);
+  const isEmailReadOnly = mode === "verify" && isVerifyEmailLocked;
   if (isResolvingUrl) {
     return (
       <div
@@ -511,6 +525,8 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                 type="email"
                 placeholder={t("auth.placeholders.email")}
                 value={email}
+                readOnly={isEmailReadOnly}
+                aria-readonly={isEmailReadOnly || undefined}
                 onChange={(e) => {
                   setEmail(sanitizeEmailInput(e.target.value));
                   setFieldErrors(({ email, ...rest }) => rest);
@@ -524,7 +540,9 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                 autoCapitalize="none"
                 inputMode="email"
                 autoFocus={
-                  mode === "login" || mode === "forgot" || mode === "verify"
+                  mode === "login" ||
+                  mode === "forgot" ||
+                  (mode === "verify" && !isEmailReadOnly)
                 }
                 aria-invalid={!!fieldErrors.email}
                 aria-describedby={

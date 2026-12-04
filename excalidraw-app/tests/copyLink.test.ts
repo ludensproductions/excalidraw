@@ -48,3 +48,16 @@ describe("send copy link (RD-574)", () => {
     expect(imported.copyBoard).toBe("Mi tablero");
   });
 });
+
+describe("view-only link (RD-572)", () => {
+  it("carries only the view token, never the room key", async () => {
+    const { getReadOnlyCollaborationLink, getViewLinkToken } = await import(
+      "../data"
+    );
+    const link = getReadOnlyCollaborationLink("0f3a9c");
+    expect(link).toBe(`${window.location.origin}/#view=0f3a9c`);
+    expect(getViewLinkToken(new URL(link).hash)).toBe("0f3a9c");
+    expect(getViewLinkToken("#room=abc,key,ro")).toBeNull();
+    expect(getViewLinkToken("#view=")).toBeNull();
+  });
+});

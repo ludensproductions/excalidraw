@@ -406,6 +406,8 @@
     "qrCodeLabel": "QR code for collaboration link",
     "qrEditMode": "Can edit",
     "qrViewOnlyMode": "View only",
+    "qrViewOnlyCaption": "This code opens the view-only link: anyone who scans it can see the board but not edit it.",
+    "qrEditCaption": "Invite your friends to scan this code to edit the board. Anyone who scans it can change it.",
     "members": "People on the board",
     "noMembersYet": "No one has joined yet.",
     "removeMemberTitle": "Remove {{name}}'s access?",
@@ -770,6 +772,7 @@
     "boardDeletedSuccessfully": "Board deleted",
     "delete": "Delete",
     "comments": "Comments",
+    "unreadComments": "{{count}} new comments",
     "refresh": "Refresh",
     "writeComment": "Write a comment...",
     "comment": "Comment",
@@ -887,6 +890,7 @@
     "couldNotSaveBoard": "Could not save the board.",
     "couldNotOpenBoard": "Could not open the board",
     "boardUnavailable": "The board no longer exists or you don't have access to it.",
+    "viewLinkUnavailable": "The view-only link isn't valid, the shared board was closed, or you no longer have access.",
     "documentTitle": "Excalidraw | Collaborative whiteboard"
   },
   "auth": {

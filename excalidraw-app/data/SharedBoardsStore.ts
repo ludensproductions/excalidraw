@@ -364,6 +364,34 @@ export const SharedBoardsStore = {
     return this.isVisibleByRoom(params.roomId, params.roomKey);
   },
 
+  /** Token of the view-only link; only the owner gets it (RD-572). */
+  async getViewToken(roomId: string, roomKey: string): Promise<string | null> {
+    const { data, error } = await supabase.rpc("get_shared_board_view_token", {
+      p_room_id: roomId,
+      p_room_key: roomKey,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
+    return (data as string | null) ?? null;
+  },
+
+  /** Joins as a read-only member through a view-only link and returns the
+   *  room, or null if the link is unknown, closed or the caller was removed. */
+  async joinByViewToken(
+    token: string,
+    username: string,
+  ): Promise<{ roomId: string; roomKey: string } | null> {
+    const { data, error } = await supabase.rpc(
+      "join_shared_board_by_view_token",
+      { p_token: token, p_username: username || "Usuario" },
+    );
+    if (error) {
+      throwStoreError(error.message);
+    }
+    return (data as { roomId: string; roomKey: string } | null) ?? null;
+  },
+
   /** Registers the caller only if the shared board was already published. */
   async joinExisting(params: {
     roomId: string;

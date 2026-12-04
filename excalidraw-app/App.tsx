@@ -108,6 +108,7 @@ import { TopErrorBoundary } from "./components/TopErrorBoundary";
 import {
   exportToBackend,
   getCollaborationLinkData,
+  getViewLinkToken,
   importFromBackend,
   isCollaborationLink,
 } from "./data";
@@ -655,6 +656,12 @@ const ExcalidrawWrapper = () => {
     const onHashChange = async (event: HashChangeEvent) => {
       event.preventDefault();
       const libraryUrlTokens = parseLibraryTokensFromUrl();
+      // a view-only link is resolved at page load (index.tsx); never treat it
+      // as "left the room", which would close the owner's shared board
+      if (getViewLinkToken(window.location.hash)) {
+        window.location.reload();
+        return;
+      }
       if (!libraryUrlTokens) {
         if (
           collabAPI?.isCollaborating() &&

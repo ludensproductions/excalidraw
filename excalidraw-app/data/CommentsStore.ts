@@ -71,6 +71,24 @@ export const CommentsStore = {
     return (data ?? []).map((row) => rowToComment(row, target.kind));
   },
 
+  /** Comments by other people after `since` (RD-570 unread counter). */
+  async countNewSince(
+    target: CommentTarget,
+    since: number,
+    excludeUserId: string,
+  ): Promise<number> {
+    const { count, error } = await supabase
+      .from(getTableForTarget(target))
+      .select("id", { count: "exact", head: true })
+      .eq(getColumnForTarget(target), target.id)
+      .gt("created_at", new Date(since).toISOString())
+      .neq("owner_id", excludeUserId);
+    if (error) {
+      throwStoreError(error.message);
+    }
+    return count ?? 0;
+  },
+
   async add(params: {
     target: CommentTarget;
     body: string;

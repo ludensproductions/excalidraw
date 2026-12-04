@@ -273,10 +273,30 @@ const ActiveRoomDialog = ({
   );
 
   const linkData = getCollaborationLinkData(activeRoomLink);
-  const readOnlyLink = linkData
-    ? getReadOnlyCollaborationLink(linkData)
-    : activeRoomLink;
-  const [isQRCodeReadOnly, setIsQRCodeReadOnly] = useState(false);
+  // RD-572: the view-only link has its own token (owner only)
+  const [viewToken, setViewToken] = useState<string | null>(null);
+  useEffect(() => {
+    const room = getCollaborationLinkData(activeRoomLink);
+    if (!isOwner || !room) {
+      return;
+    }
+    let cancelled = false;
+    SharedBoardsStore.getViewToken(room.roomId, room.roomKey)
+      .then((token) => {
+        if (!cancelled) {
+          setViewToken(token);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load the view-only link:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwner, activeRoomLink]);
+  const readOnlyLink = viewToken ? getReadOnlyCollaborationLink(viewToken) : "";
+  // RD-571: the QR holds the view-only link unless the owner picks edit
+  const [isQRCodeReadOnly, setIsQRCodeReadOnly] = useState(true);
 
   useEffect(() => {
     setDisplayUsername(collabAPI.getUsername());
@@ -385,19 +405,33 @@ const ActiveRoomDialog = ({
               onChange={setIsQRCodeReadOnly}
               choices={[
                 {
-                  value: false,
-                  label: t("shareDialog.qrEditMode"),
-                  ariaLabel: t("shareDialog.qrEditMode"),
-                },
-                {
                   value: true,
                   label: t("shareDialog.qrViewOnlyMode"),
                   ariaLabel: t("shareDialog.qrViewOnlyMode"),
                 },
+                {
+                  value: false,
+                  label: t("shareDialog.qrEditMode"),
+                  ariaLabel: t("shareDialog.qrEditMode"),
+                },
               ]}
             />
           </div>
-          <QRCode value={isQRCodeReadOnly ? readOnlyLink : activeRoomLink} />
+          {(!isQRCodeReadOnly || readOnlyLink) && (
+            <QRCode value={isQRCodeReadOnly ? readOnlyLink : activeRoomLink} />
+          )}
+          <p
+            className={clsx("ShareDialog__active__qrCaption", {
+              "ShareDialog__active__qrCaption--edit": !isQRCodeReadOnly,
+            })}
+            role="status"
+          >
+            {t(
+              isQRCodeReadOnly
+                ? "shareDialog.qrViewOnlyCaption"
+                : "shareDialog.qrEditCaption",
+            )}
+          </p>
           {linkData && (
             <SharedMembersList
               collabAPI={collabAPI}

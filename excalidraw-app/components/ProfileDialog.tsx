@@ -1,6 +1,11 @@
 import { t } from "@excalidraw/excalidraw/i18n";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faEye, faEyeSlash, faUser } from "@fortawesome/free-solid-svg-icons";
+import {
+  faCamera,
+  faEye,
+  faEyeSlash,
+  faUser,
+} from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -270,13 +275,24 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
         </h2>
 
         <div className="profile-dialog__photo">
-          <span className="profile-dialog__avatar">
+          {/* RD-566: the photo itself opens the file picker too */}
+          <button
+            type="button"
+            className="profile-dialog__avatar"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={saving}
+            title={t("profile.changePhoto")}
+            aria-label={t("profile.changePhoto")}
+          >
             {avatar ? (
               <img src={avatar} alt={t("profile.photo")} />
             ) : (
               <FontAwesomeIcon icon={faUser} />
             )}
-          </span>
+            <span className="profile-dialog__avatar-badge" aria-hidden="true">
+              <FontAwesomeIcon icon={faCamera} />
+            </span>
+          </button>
           <div className="profile-dialog__photo-actions">
             <button
               type="button"
