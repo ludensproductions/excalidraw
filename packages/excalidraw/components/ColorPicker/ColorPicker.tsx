@@ -85,6 +85,16 @@ const ColorPickerPopupContent = ({
 
   const [eyeDropperState, setEyeDropperState] = useAtom(activeEyeDropperAtom);
 
+  // what the browser eye dropper can read back from the canvas (RD-578)
+  const getSceneColors = () => [
+    appState.viewBackgroundColor,
+    ...elements.flatMap((element) => [
+      element.strokeColor,
+      element.backgroundColor,
+    ]),
+    ...Object.values(palette ?? {}).flat(),
+  ];
+
   const colorInputJSX = (
     <div>
       <PickerHeading>{t("colorPicker.hexCode")}</PickerHeading>
@@ -96,6 +106,8 @@ const ColorPickerPopupContent = ({
         }}
         colorPickerType={type}
         placeholder={t("colorPicker.color")}
+        theme={appState.theme}
+        sceneColors={getSceneColors()}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 const supabaseMocks = vi.hoisted(() => ({
   getSession: vi.fn(() => Promise.resolve({ data: { session: null } })),
+  getUser: vi.fn(() => Promise.resolve({ data: { user: null }, error: null })),
   onAuthStateChange: vi.fn(),
   signOut: vi.fn(() => Promise.resolve({ error: null })),
   updateUser: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock("../data/supabase", () => ({
   supabase: {
     auth: {
       getSession: supabaseMocks.getSession,
+      getUser: supabaseMocks.getUser,
       onAuthStateChange: supabaseMocks.onAuthStateChange,
       signOut: supabaseMocks.signOut,
       updateUser: supabaseMocks.updateUser,
@@ -169,6 +171,41 @@ describe("auth store password reset", () => {
 
     expect(supabaseMocks.signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(store.getCurrentUser()).toBeNull();
+  });
+
+  it("drops a stored session whose account was deleted", async () => {
+    supabaseMocks.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: "deleted-user" } } },
+    } as any);
+    supabaseMocks.getUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: { code: "user_not_found" },
+    } as any);
+    supabaseMocks.signOut.mockClear();
+    vi.resetModules();
+    const store = await import("../auth/authStore");
+
+    await store.waitForAuthHydration();
+
+    expect(supabaseMocks.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(store.getCurrentUser()).toBeNull();
+  });
+
+  it("keeps the session when the user check fails for another reason", async () => {
+    supabaseMocks.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: "user-c" } } },
+    } as any);
+    supabaseMocks.getUser.mockResolvedValueOnce({
+      data: { user: null },
+      error: { code: "request_timeout" },
+    } as any);
+    supabaseMocks.signOut.mockClear();
+    vi.resetModules();
+    const store = await import("../auth/authStore");
+
+    await store.waitForAuthHydration();
+
+    expect(supabaseMocks.signOut).not.toHaveBeenCalled();
   });
 
   it("ends the account's other sessions after changing the password", async () => {

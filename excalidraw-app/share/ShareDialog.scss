@@ -55,6 +55,73 @@
       }
     }
 
+    // members of the shared board, owner only (RD-602)
+    &__members {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+
+      &__title {
+        font-weight: 600;
+        font-size: 0.875rem;
+      }
+
+      &__empty {
+        margin: 0;
+        font-size: 0.8125rem;
+        color: var(--color-gray-60, var(--text-secondary-color));
+      }
+
+      &__row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      &__name {
+        flex: 1 1 8rem;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 0.875rem;
+      }
+
+      &__row--removed .ShareDialog__members__name {
+        color: var(--color-gray-50, #999);
+        text-decoration: line-through;
+      }
+
+      &__access {
+        flex: 0 0 auto;
+        min-width: 8.5rem;
+        height: 2rem;
+        padding: 0 0.5rem;
+        border: 1px solid var(--default-border-color, #ced4da);
+        border-radius: 0.5rem;
+        background: var(--input-bg-color, transparent);
+        color: var(--text-primary-color);
+        font: inherit;
+        font-size: 0.8125rem;
+        cursor: pointer;
+
+        &:focus-visible {
+          outline: 2px solid var(--color-primary);
+          outline-offset: 1px;
+        }
+
+        &:disabled {
+          cursor: progress;
+          opacity: 0.7;
+        }
+      }
+
+      &__row--removed .ShareDialog__members__access {
+        color: var(--color-danger, #dc2626);
+      }
+    }
+
     &__picker {
       font-family: "Assistant";
 
@@ -112,6 +179,29 @@
 
       &__editName {
         flex: 0 0 auto;
+      }
+
+      &__qrMode {
+        align-self: center;
+      }
+
+      // says which link the QR holds (RD-571)
+      &__qrCaption {
+        align-self: center;
+        max-width: 22rem;
+        margin: 0;
+        font-size: 0.8125rem;
+        line-height: 1.4;
+        text-align: center;
+        color: var(--color-gray-60, #6b7280);
+
+        &--edit {
+          padding: 0.5rem 0.75rem;
+          border-radius: 0.5rem;
+          background: rgba(245, 159, 0, 0.12);
+          color: var(--color-warning-dark, #b45309);
+          font-weight: 600;
+        }
       }
 
       &__qrcode {

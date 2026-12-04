@@ -16,6 +16,7 @@ import { useAtom } from "../../editor-jotai";
 import { t } from "../../i18n";
 
 import { CustomColorList } from "./CustomColorList";
+import { FavoriteColors } from "./FavoriteColors";
 import PickerColorList from "./PickerColorList";
 import PickerHeading from "./PickerHeading";
 import { ShadeList } from "./ShadeList";
@@ -202,6 +203,7 @@ export const Picker = React.forwardRef(
               showHotKey={showHotKey}
             />
           </div>
+          <FavoriteColors color={color} onChange={onChange} />
           {children}
         </div>
       </div>

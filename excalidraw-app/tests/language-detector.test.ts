@@ -33,11 +33,27 @@ describe("language detector", () => {
     expect(getPreferredLanguage()).toBe("es-ES");
   });
 
-  it("uses the cached language only as a fallback after browser detection", () => {
-    window.localStorage.setItem("i18nextLng", "de-DE");
-    setNavigatorLanguages("xx-YY", ["xx-YY"]);
+  it("keeps the language the user picked over the browser's (RD-581)", () => {
+    window.localStorage.setItem("i18nextLng", "es-ES");
+    setNavigatorLanguages("en-US", ["en-US"]);
 
-    expect(getPreferredLanguage()).toBe("de-DE");
+    expect(getPreferredLanguage()).toBe("es-ES");
+  });
+
+  it("ignores an unsupported stored language", () => {
+    window.localStorage.setItem("i18nextLng", "xx-YY");
+    setNavigatorLanguages("es-MX", ["es-MX"]);
+
+    expect(getPreferredLanguage()).toBe("es-ES");
+  });
+
+  it("drops a language the app no longer offers, like French (RD-599)", () => {
+    window.localStorage.setItem("i18nextLng", "fr-FR");
+    setNavigatorLanguages("es-MX", ["es-MX"]);
+    expect(getPreferredLanguage()).toBe("es-ES");
+
+    setNavigatorLanguages("fr-FR", ["fr-FR"]);
+    expect(getPreferredLanguage()).toBe("en");
   });
 
   it("falls back to English when the browser language is unsupported", () => {

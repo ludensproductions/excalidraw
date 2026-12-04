@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 
 import type { AuthEmailFlowResult } from "../auth/authStore";
@@ -6,6 +6,11 @@ import type { AuthEmailFlowResult } from "../auth/authStore";
 const mocks = vi.hoisted(() => ({ flow: vi.fn() }));
 
 vi.mock("@excalidraw/excalidraw/i18n", () => ({ t: (key: string) => key }));
+
+// it pulls in the real language list, which this i18n mock lacks
+vi.mock("../app-language/LanguageList", () => ({
+  PageLanguageSelect: () => null,
+}));
 
 vi.mock("../errorMessages", () => ({
   translateErrorMessage: (message: string) => message,
@@ -108,5 +113,16 @@ describe("auth page opened with a session in the URL", () => {
     await fail();
     expect(isLoaderVisible()).toBe(false);
     expect(screen.getByText("nope")).toBeTruthy();
+  });
+
+  it("asks for the empty fields instead of signing in (RD-592)", async () => {
+    open("/");
+    await act(async () => {
+      fireEvent.click(screen.getByText("auth.actions.login"));
+    });
+    expect(screen.getByText("auth.errors.emailRequired")).toBeTruthy();
+    expect(screen.getByText("auth.errors.passwordRequired")).toBeTruthy();
+    // no generic error from the sign-in request
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

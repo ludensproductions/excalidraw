@@ -12,17 +12,19 @@ describe("useExternalLinkNavigation (RD-551)", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it.each(["#room=abc123,key_-1", "#room=abc123,key_-1,ro", "#json=abc,key"])(
-    "opens %s pasted in the address bar",
-    (hash) => {
-      const onExternalLink = vi.fn();
-      renderHook(() => useExternalLinkNavigation(true, onExternalLink));
-      goToHash(hash);
-      expect(onExternalLink).toHaveBeenCalledTimes(1);
-    },
-  );
+  it.each([
+    "#room=abc123,key_-1",
+    "#room=abc123,key_-1,ro",
+    "#view=0f3a9c",
+    "#json=abc,key",
+  ])("opens %s pasted in the address bar", (hash) => {
+    const onExternalLink = vi.fn();
+    renderHook(() => useExternalLinkNavigation(true, onExternalLink));
+    goToHash(hash);
+    expect(onExternalLink).toHaveBeenCalledTimes(1);
+  });
 
-  it.each(["", "#other", "#room=abc123", "#json=", "#room=a,b,rw"])(
+  it.each(["", "#other", "#room=abc123", "#json=", "#room=a,b,rw", "#view="])(
     "ignores %j, which isn't a board link",
     (hash) => {
       const onExternalLink = vi.fn();

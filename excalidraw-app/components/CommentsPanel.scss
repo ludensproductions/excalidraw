@@ -10,7 +10,22 @@
     gap: 0.75rem;
     padding: 0.75rem;
     color: var(--text-primary-color);
-    overflow-x: hidden;
+    // header and composer stay put; only the list scrolls (RD-586)
+    overflow: hidden;
+  }
+
+  // the sidebar tab wrappers grow with their content by default, so the
+  // comments list never got a height to scroll in (RD-586)
+  .sidebar-tabs-root:has(.comments-panel),
+  [role="tabpanel"]:has(> .comments-panel) {
+    min-height: 0;
+  }
+
+  // beats the global `.excalidraw textarea { white-space: nowrap }` (RD-587)
+  .comments-panel .comments-panel__textarea {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 12rem;
   }
 
   .comments-panel--empty-state {
@@ -85,6 +100,46 @@
     max-width: 100%;
     padding: 0.45rem 0.75rem;
     font-weight: 600;
+  }
+
+  // element references (RD-601)
+  .comments-panel__composer-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .comments-panel__reference {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    align-self: flex-start;
+    max-width: 100%;
+    margin-top: 0.4rem;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 999px;
+    background: var(--color-primary-light);
+    color: var(--color-primary-darkest, var(--color-primary));
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .comments-panel__reference--pending {
+    margin-top: 0;
+    cursor: default;
+  }
+
+  .comments-panel__reference-remove {
+    border: 0;
+    padding: 0 0.15rem;
+    background: transparent;
+    color: inherit;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
   }
 
   .comments-panel__send:disabled,

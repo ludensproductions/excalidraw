@@ -2,6 +2,7 @@ import React from "react";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
+import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 import { useTunnels } from "../context/tunnels";
 import { t } from "../i18n";
 import { calculateScrollCenter } from "../scene";
@@ -91,9 +92,12 @@ export const MobileMenu = ({
             <DefaultSidebarTriggerTunnel.Out />
           </>
         )}
-        {appState.viewModeEnabled && (
-          <ExitViewModeButton actionManager={actionManager} />
-        )}
+        {/* only when the person can leave view mode: the host forces it for
+            read-only collaborators, where the button did nothing */}
+        {appState.viewModeEnabled &&
+          actionManager.isActionEnabled(actionToggleViewMode) && (
+            <ExitViewModeButton actionManager={actionManager} />
+          )}
       </div>
     );
 

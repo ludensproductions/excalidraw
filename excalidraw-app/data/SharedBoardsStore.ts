@@ -219,7 +219,110 @@ export const SharedBoardsStore = {
       return [];
     }
 
-    return ((data ?? []) as SharedBoardRow[]).map(rowToBoard);
+    const boards = ((data ?? []) as SharedBoardRow[]).map(rowToBoard);
+    if (!boards.length) {
+      return boards;
+    }
+    // shared_boards.updated_at only changes on joins; the scene is saved in
+    // collab_rooms, so that's where the last edit is (RD-611)
+    const { data: rooms } = await supabase
+      .from("collab_rooms")
+      .select("room_id, updated_at")
+      .in(
+        "room_id",
+        boards.map((board) => board.roomId),
+      );
+    const editedAt = new Map(
+      (rooms ?? []).map((room: { room_id: string; updated_at: string }) => [
+        room.room_id,
+        new Date(room.updated_at).getTime(),
+      ]),
+    );
+    return boards.map((board) => ({
+      ...board,
+      updatedAt: Math.max(board.updatedAt, editedAt.get(board.roomId) ?? 0),
+    }));
+  },
+
+  /** The caller's membership, e.g. to apply a permission the owner changed. */
+  async getCurrentMemberByRoom(
+    roomId: string,
+    roomKey: string,
+  ): Promise<SharedBoardMember | null> {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return null;
+    }
+    const board = await this.getByRoom(roomId, roomKey);
+    return board?.members.find((member) => member.userId === user.id) ?? null;
+  },
+
+  /** Owner only: the member stays on that permission even if they join with
+   *  the other link (RD-602). */
+  async setMemberReadOnly(
+    boardId: string,
+    userId: string,
+    readOnly: boolean,
+  ): Promise<void> {
+    const { error } = await supabase.rpc("set_shared_board_member_read_only", {
+      p_board_id: boardId,
+      p_user_id: userId,
+      p_read_only: readOnly,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
+  },
+
+  /** Owner only: removes the member, who can't join again with the link. */
+  async removeMember(boardId: string, userId: string): Promise<void> {
+    const { error } = await supabase.rpc("remove_shared_board_member", {
+      p_board_id: boardId,
+      p_user_id: userId,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
+  },
+
+  /** Owner only: people removed from the board, shown as "Sin acceso". */
+  async getRemovedMembers(
+    boardId: string,
+  ): Promise<{ userId: string; username: string }[]> {
+    const { data, error } = await supabase
+      .from("shared_board_removed_members")
+      .select("user_id, username")
+      .eq("board_id", boardId)
+      .order("removed_at", { ascending: false });
+    if (error) {
+      logQueryError("getRemovedMembers", error);
+      return [];
+    }
+    return (data ?? []).map(
+      (row: { user_id: string; username: string | null }) => ({
+        userId: row.user_id,
+        username: row.username ?? "",
+      }),
+    );
+  },
+
+  /** Owner only: lets a removed member back in with that permission; they
+   *  join again with the same link. */
+  async restoreMember(
+    boardId: string,
+    userId: string,
+    readOnly: boolean,
+  ): Promise<void> {
+    const { error } = await supabase.rpc("restore_shared_board_member", {
+      p_board_id: boardId,
+      p_user_id: userId,
+      p_read_only: readOnly,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
   },
 
   async getCurrentMemberUsernameByRoom(
@@ -259,6 +362,34 @@ export const SharedBoardsStore = {
       return false;
     }
     return this.isVisibleByRoom(params.roomId, params.roomKey);
+  },
+
+  /** Token of the view-only link; only the owner gets it (RD-572). */
+  async getViewToken(roomId: string, roomKey: string): Promise<string | null> {
+    const { data, error } = await supabase.rpc("get_shared_board_view_token", {
+      p_room_id: roomId,
+      p_room_key: roomKey,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
+    return (data as string | null) ?? null;
+  },
+
+  /** Joins as a read-only member through a view-only link and returns the
+   *  room, or null if the link is unknown, closed or the caller was removed. */
+  async joinByViewToken(
+    token: string,
+    username: string,
+  ): Promise<{ roomId: string; roomKey: string } | null> {
+    const { data, error } = await supabase.rpc(
+      "join_shared_board_by_view_token",
+      { p_token: token, p_username: username || "Usuario" },
+    );
+    if (error) {
+      throwStoreError(error.message);
+    }
+    return (data as { roomId: string; roomKey: string } | null) ?? null;
   },
 
   /** Registers the caller only if the shared board was already published. */

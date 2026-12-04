@@ -1,7 +1,12 @@
 import { defaultLang, languages } from "@excalidraw/excalidraw";
 import LanguageDetector from "i18next-browser-languagedetector";
 const LANGUAGE_CACHE_KEY = "i18nextLng";
-const supportedLanguageCodes = languages.map((lang) => lang.code);
+// the app's own screens (login, dashboard, sharing, comments...) are only
+// translated to these; any other language showed them in English (RD-599)
+export const appLanguages = languages.filter((lang) =>
+  ["en", "es-ES"].includes(lang.code),
+);
+const supportedLanguageCodes = appLanguages.map((lang) => lang.code);
 export const languageDetector = new LanguageDetector();
 languageDetector.init({
   languageUtils: {},
@@ -51,7 +56,9 @@ export const getPreferredLanguage = () => {
           navigator.language,
           (navigator as any).userLanguage,
         ];
-  const candidates = [...navigatorLanguages, getStoredLanguage()];
+  // the language the user picked wins; the browser's only applies until then
+  // (it used to win and reset the user's choice on every reload, RD-581)
+  const candidates = [getStoredLanguage(), ...navigatorLanguages];
   for (const candidate of candidates) {
     const supported = findSupportedLanguage(candidate);
     if (supported) {

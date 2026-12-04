@@ -191,6 +191,10 @@ services:
       GOTRUE_MAILER_TEMPLATES_RECOVERY: http://auth-email-templates/recovery.html
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Verifica tu correo
       GOTRUE_MAILER_SUBJECTS_RECOVERY: Recuperar contraseña
+      # the app doesn't use magic-link login: its OTP email is the code that
+      # confirms deleting the account (RD-606, delete_my_account RPC)
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://auth-email-templates/delete-account.html
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Código para eliminar tu cuenta
 
       GOTRUE_EXTERNAL_PHONE_ENABLED: ${ENABLE_PHONE_SIGNUP:-false}
       GOTRUE_SMS_AUTOCONFIRM: ${ENABLE_PHONE_AUTOCONFIRM:-false}
@@ -384,6 +388,47 @@ services:
       timeout: 5s
       retries: 5
 
+  # --- Excalidraw Frontend (local development) ---
+  # Vite dev server with your working copy mounted: edits reload in the
+  # browser on their own, no `yarn start` needed. Uses the same port as the
+  # prod frontend, so run one profile or the other.
+  excalidraw-dev:
+    profiles: ["dev"]
+    image: node:24
+    working_dir: /opt/node_app
+    # install is a no-op when yarn.lock didn't change
+    command:
+      [
+        "sh",
+        "-c",
+        "yarn install --frozen-lockfile --network-timeout 600000 && yarn --cwd excalidraw-app vite",
+      ]
+    environment:
+      EXCALIDRAW_DOCKER_DEV: "true"
+      # the browser calls /auth, /rest and /storage on :3000; Vite proxies
+      # them to Kong inside the docker network
+      VITE_APP_DEV_PROXY_TARGET: http://kong:8000
+    volumes:
+      - .:/opt/node_app
+      # Linux node_modules, kept apart from the Windows ones on the host
+      - dev-node-modules:/opt/node_app/node_modules
+      - dev-node-modules-app:/opt/node_app/excalidraw-app/node_modules
+      - dev-node-modules-excalidraw:/opt/node_app/packages/excalidraw/node_modules
+      - dev-node-modules-fractional-indexing:/opt/node_app/packages/fractional-indexing/node_modules
+      - dev-node-modules-utils:/opt/node_app/packages/utils/node_modules
+      - dev-node-modules-nextjs:/opt/node_app/examples/with-nextjs/node_modules
+      - dev-node-modules-script:/opt/node_app/examples/with-script-in-browser/node_modules
+    ports:
+      - "${EXCALIDRAW_PORT:-3000}:${EXCALIDRAW_PORT:-3000}"
+    restart: unless-stopped
+    depends_on:
+      kong:
+        condition: service_healthy
+      excalidraw-room:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
   # --- Excalidraw Frontend ---
   excalidraw:
     profiles: ["prod"]
@@ -430,3 +475,10 @@ volumes:
     driver: local
   storage-data:
     driver: local
+  dev-node-modules:
+  dev-node-modules-app:
+  dev-node-modules-excalidraw:
+  dev-node-modules-fractional-indexing:
+  dev-node-modules-utils:
+  dev-node-modules-nextjs:
+  dev-node-modules-script:

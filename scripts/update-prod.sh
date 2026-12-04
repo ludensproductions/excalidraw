@@ -127,4 +127,10 @@ fi
 
 echo
 echo "Listo. Si algo salio mal, restaura el respaldo con:"
+# the services hold connections/locks on the tables --clean drops
+echo "  docker compose stop auth rest storage supavisor meta studio excalidraw"
 echo "  docker compose exec -T db pg_restore -U postgres -d $DB_NAME --clean --if-exists < $backup"
+echo "  docker compose --profile prod up -d"
+# tested: the data comes back, but pg_restore exits 1 on Supabase objects that
+# postgres doesn't own (event triggers, supabase_admin grants)
+echo "  (es normal que pg_restore muestre ~30 errores de permisos de event triggers/grants)"

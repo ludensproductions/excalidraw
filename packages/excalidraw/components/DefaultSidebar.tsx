@@ -11,6 +11,7 @@ import type { MarkOptional, Merge } from "@excalidraw/common/utility-types";
 
 import { useTunnels } from "../context/tunnels";
 import { useUIAppState } from "../context/ui-appState";
+import { useI18n } from "../i18n";
 
 import "../components/dropdownMenu/DropdownMenu.scss";
 
@@ -71,6 +72,7 @@ export const DefaultSidebar = Object.assign(
     >) => {
       const appState = useUIAppState();
       const setAppState = useExcalidrawSetAppState();
+      const { langCode } = useI18n();
 
       const { DefaultSidebarTabTriggersTunnel } = useTunnels();
 
@@ -92,20 +94,27 @@ export const DefaultSidebar = Object.assign(
           <Sidebar.Tabs>
             <Sidebar.Header>
               <Sidebar.TabTriggers>
-                <Sidebar.TabTrigger tab={LIBRARY_SIDEBAR_TAB}>
-                  {LibraryIcon}
-                </Sidebar.TabTrigger>
+                {/* the library inserts elements: nothing to do with it in
+                    view mode, where the sidebar only offers search and the
+                    host's tabs (RD-596) */}
+                {!appState.viewModeEnabled && (
+                  <Sidebar.TabTrigger tab={LIBRARY_SIDEBAR_TAB}>
+                    {LibraryIcon}
+                  </Sidebar.TabTrigger>
+                )}
                 <Sidebar.TabTrigger tab={CANVAS_SEARCH_TAB}>
                   {searchIcon}
                 </Sidebar.TabTrigger>
                 <DefaultSidebarTabTriggersTunnel.Out />
               </Sidebar.TabTriggers>
             </Sidebar.Header>
+            {/* keyed by language: these menus are memoized and kept the
+                previous language's texts after switching it (RD-581) */}
             <Sidebar.Tab tab={LIBRARY_SIDEBAR_TAB}>
-              <LibraryMenu />
+              <LibraryMenu key={langCode} />
             </Sidebar.Tab>
             <Sidebar.Tab tab={CANVAS_SEARCH_TAB}>
-              <SearchMenu />
+              <SearchMenu key={langCode} />
             </Sidebar.Tab>
             {children}
           </Sidebar.Tabs>

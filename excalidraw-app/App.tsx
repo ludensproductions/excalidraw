@@ -40,7 +40,7 @@ import { t } from "@excalidraw/excalidraw/i18n";
 import {
   usersIcon,
   share,
-  copyIcon,
+  sendIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { isElementLink } from "@excalidraw/element";
 import {
@@ -99,6 +99,7 @@ import Collab, {
   isOwnerAtom,
 } from "./collab/Collab";
 import { useAutoSaveBoard } from "./hooks/useAutoSaveBoard";
+import { AutoSaveIndicator, BoardTitle } from "./components/BoardSaveButton";
 import { AppFooter } from "./components/AppFooter";
 import { AppMainMenu } from "./components/AppMainMenu";
 import { AppWelcomeScreen } from "./components/AppWelcomeScreen";
@@ -107,6 +108,7 @@ import { TopErrorBoundary } from "./components/TopErrorBoundary";
 import {
   exportToBackend,
   getCollaborationLinkData,
+  getViewLinkToken,
   importFromBackend,
   isCollaborationLink,
 } from "./data";
@@ -138,7 +140,7 @@ import { dashboardState } from "./dashboardState";
 
 import "./index.scss";
 
-import { AppSidebar } from "./components/AppSidebar";
+import { AppSidebar, ViewModeCommentsTrigger } from "./components/AppSidebar";
 import "./components/BoardSaveButton.scss";
 
 import type { CollabAPI } from "./collab/Collab";
@@ -285,10 +287,19 @@ const initializeScene = async (opts: {
     let currentUser: ReturnType<typeof getCurrentUser> = null;
     let copiedName = "";
     let existingCopyId: string | undefined;
+    let imported: Awaited<ReturnType<typeof importFromBackend>> | null = null;
     if (jsonBackendMatch) {
+      imported = await importFromBackend(
+        jsonBackendMatch[1],
+        jsonBackendMatch[2],
+      );
       await waitForAuthHydration();
       currentUser = getCurrentUser();
-      copiedName = buildCopiedBoardName(copyBoard, copyFrom);
+      // RD-574: names come from the payload; query params = links made before
+      copiedName = buildCopiedBoardName(
+        imported.copyBoard ?? copyBoard,
+        imported.copyFrom ?? copyFrom,
+      );
       if (currentUser) {
         existingCopyId = await DrawingsStore.findIdByName(copiedName).catch(
           () => undefined,
@@ -304,11 +315,7 @@ const initializeScene = async (opts: {
       // otherwise, prompt whether user wants to override current scene
       (await openConfirmModal(getShareableLinkConfirmDialog()))
     ) {
-      if (jsonBackendMatch) {
-        const imported = await importFromBackend(
-          jsonBackendMatch[1],
-          jsonBackendMatch[2],
-        );
+      if (jsonBackendMatch && imported) {
         const importedElements = bumpElementVersions(
           restoreElements(imported.elements, null, {
             repairBindings: true,
@@ -649,6 +656,12 @@ const ExcalidrawWrapper = () => {
     const onHashChange = async (event: HashChangeEvent) => {
       event.preventDefault();
       const libraryUrlTokens = parseLibraryTokensFromUrl();
+      // a view-only link is resolved at page load (index.tsx); never treat it
+      // as "left the room", which would close the owner's shared board
+      if (getViewLinkToken(window.location.hash)) {
+        window.location.reload();
+        return;
+      }
       if (!libraryUrlTokens) {
         if (
           collabAPI?.isCollaborating() &&
@@ -1061,23 +1074,27 @@ const ExcalidrawWrapper = () => {
               >
                 {t("app.back")}
               </button>
+              <BoardTitle
+                isCollaborating={isCollaborating}
+                isCollabEnabled={!isCollabDisabled}
+              />
+              <AutoSaveIndicator />
             </div>
           );
         }}
-        renderTopRightUI={(isMobile) => {
+        renderTopRightUI={(isMobile, appState) => {
           return (
             <div className="excalidraw-ui-top-right">
               <button
-                className={clsx("board-copy-btn", {
-                  "board-copy-btn--icon": isMobile,
-                })}
+                // RD-573: icon-only on every screen size, like the share button
+                className="board-copy-btn board-copy-btn--icon"
                 onClick={() =>
                   setShareDialogState({ isOpen: true, type: "copyOnly" })
                 }
                 title={t("app.sendCopyTitle")}
                 aria-label={t("app.sendCopy")}
               >
-                {isMobile ? copyIcon : t("app.sendCopy")}
+                {sendIcon}
               </button>
               {!isCollabDisabled && collabAPI && (
                 <>
@@ -1096,6 +1113,7 @@ const ExcalidrawWrapper = () => {
                   />
                 </>
               )}
+              {appState.viewModeEnabled && <ViewModeCommentsTrigger />}
             </div>
           );
         }}

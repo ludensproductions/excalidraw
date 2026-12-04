@@ -246,6 +246,24 @@ async function applySession(session: Session | null): Promise<void> {
   emit();
 }
 
+/** A session whose account was deleted meanwhile still has a valid JWT, but
+ *  GoTrue answers `user_not_found` and supabase-js keeps it (it only drops
+ *  `session_not_found`), so every write fails. Drop it so the auth page shows.
+ *  Network errors keep the session. */
+async function dropSessionIfUserDeleted(): Promise<boolean> {
+  let errorCode: string | undefined;
+  try {
+    errorCode = (await supabase.auth.getUser()).error?.code;
+  } catch {
+    return false;
+  }
+  if (errorCode !== "user_not_found") {
+    return false;
+  }
+  await supabase.auth.signOut({ scope: "local" });
+  return true;
+}
+
 function ensureHydrated(): Promise<void> {
   if (hydrated) {
     return Promise.resolve();
@@ -267,6 +285,8 @@ function ensureHydrated(): Promise<void> {
           // link): drop that session instead of letting it into the app
           setPasswordRecoveryPending(false);
           await supabase.auth.signOut();
+          await applySession(null);
+        } else if (data.session && (await dropSessionIfUserDeleted())) {
           await applySession(null);
         } else {
           await applySession(data.session);
@@ -293,11 +313,12 @@ void ensureHydrated();
 
 // a session revoked elsewhere (password changed on another device) keeps a
 // valid JWT until it expires; asking GoTrue for the user gets session_not_found
-// and supabase-js signs this browser out (SIGNED_OUT -> auth page)
+// and supabase-js signs this browser out (SIGNED_OUT -> auth page); a deleted
+// account gets user_not_found, which we sign out ourselves
 const SESSION_REVOKED_CHECK_MS = 60_000;
 const checkSessionRevoked = () => {
   if (currentUser && document.visibilityState === "visible") {
-    void supabase.auth.getUser();
+    void dropSessionIfUserDeleted();
   }
 };
 window.addEventListener("focus", checkSessionRevoked);
@@ -900,6 +921,54 @@ export async function signInWithProvider(
   if (error) {
     throw new Error(translateErrorMessage(error.message));
   }
+}
+
+/** Emails a one-time code that confirms deleting the account (RD-606). It's
+ *  GoTrue's OTP sign-in email, whose template is the deletion code email. */
+export async function sendAccountDeletionCode(): Promise<void> {
+  const email = currentUser?.email;
+  if (!email) {
+    throw new Error(t("serverErrors.notAuthenticated"));
+  }
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: { shouldCreateUser: false },
+  });
+  if (error) {
+    throw new Error(translateErrorMessage(error.message));
+  }
+}
+
+/** Verifies the emailed code (GoTrue marks that session as just verified,
+ *  which `delete_my_account` requires), runs `beforeDelete` (e.g. removing
+ *  the files of the user's shared rooms) and deletes the account. */
+export async function deleteAccount(
+  code: string,
+  beforeDelete: (userId: string) => Promise<void>,
+): Promise<void> {
+  const user = currentUser;
+  if (!user?.email) {
+    throw new Error(t("serverErrors.notAuthenticated"));
+  }
+  const { error: verifyError } = await supabase.auth.verifyOtp({
+    email: user.email,
+    token: code.trim(),
+    type: "email",
+  });
+  if (verifyError) {
+    throw new Error(t("profile.deleteAccount.invalidCode"));
+  }
+  await beforeDelete(user.id).catch((error) => {
+    console.warn("Account deletion cleanup failed:", error);
+  });
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) {
+    throw new Error(translateErrorMessage(error.message));
+  }
+  setPasswordRecoveryPending(false);
+  await supabase.auth.signOut({ scope: "local" });
+  currentUser = null;
+  emit();
 }
 
 export function logoutUser(): void {

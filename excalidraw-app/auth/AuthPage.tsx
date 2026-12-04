@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { THEME } from "@excalidraw/excalidraw";
 import { t } from "@excalidraw/excalidraw/i18n";
 
+import { PageLanguageSelect } from "../app-language/LanguageList";
 import { useHandleAppTheme } from "../useHandleAppTheme";
 import { getErrorMessage } from "../errorMessages";
 
 import {
   beginAuthEmailFlowFromUrl,
+  getEmailVerificationResendWaitSeconds,
   getPasswordResetResendWaitSeconds,
   hasAuthFlowInUrl,
   loginUser,
@@ -130,11 +132,20 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // login only: shown under each empty field instead of submitting (RD-592)
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+  }>({});
   const [loading, setLoading] = useState(false);
   // no form while the session in the URL is validated; once signed in it stays
   // hidden until the app replaces this page
   const [isResolvingUrl, setIsResolvingUrl] = useState(hasAuthFlowInUrl);
-  const [passwordResetWaitSeconds, setPasswordResetWaitSeconds] = useState(0);
+  // cooldown of the "resend" button on the forgot/verify screens
+  const [resendWaitSeconds, setResendWaitSeconds] = useState(0);
+  // RD-569: the email typed at sign-up/login is shown read-only on "verify";
+  // stays editable when "verify" comes from a link (email unknown)
+  const [isVerifyEmailLocked, setIsVerifyEmailLocked] = useState(false);
   useEffect(() => {
     // pressing Back at the provider restores this page as it was: loading
     const onPageShow = (event: PageTransitionEvent) => {
@@ -217,14 +228,20 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
       cancelled = true;
     };
   }, [onAuthenticated]);
+  // RD-568: live countdown on both resend screens (it used to only refresh
+  // on the verify screen when pressing the button)
   useEffect(() => {
-    if (mode !== "forgot" || !email) {
-      setPasswordResetWaitSeconds(0);
+    if ((mode !== "forgot" && mode !== "verify") || !email) {
+      setResendWaitSeconds(0);
       return;
     }
 
+    const getWaitSeconds =
+      mode === "forgot"
+        ? getPasswordResetResendWaitSeconds
+        : getEmailVerificationResendWaitSeconds;
     const updateWaitSeconds = () => {
-      setPasswordResetWaitSeconds(getPasswordResetResendWaitSeconds(email));
+      setResendWaitSeconds(getWaitSeconds(email));
     };
 
     updateWaitSeconds();
@@ -237,6 +254,7 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
   const resetFeedback = () => {
     setError(null);
     setMessage(null);
+    setFieldErrors({});
   };
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,6 +282,7 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
           setEmail(result.email);
           setPassword("");
           setConfirmPassword("");
+          setIsVerifyEmailLocked(true);
           setMode("verify");
           setMessage(t("auth.messages.verificationEmailSent"));
           return;
@@ -274,12 +293,13 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
       }
       if (mode === "verify") {
         await resendEmailVerification(email);
+        setResendWaitSeconds(getEmailVerificationResendWaitSeconds(email));
         setMessage(t("auth.messages.verificationEmailResent"));
         return;
       }
       if (mode === "forgot") {
         await requestPasswordReset(email);
-        setPasswordResetWaitSeconds(getPasswordResetResendWaitSeconds(email));
+        setResendWaitSeconds(getPasswordResetResendWaitSeconds(email));
         setMessage(t("auth.messages.resetEmailSent"));
         return;
       }
@@ -295,6 +315,16 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
         onAuthenticated(user);
         return;
       }
+      const emptyFields = {
+        email: normalizeEmail(email)
+          ? undefined
+          : t("auth.errors.emailRequired"),
+        password: password ? undefined : t("auth.errors.passwordRequired"),
+      };
+      if (emptyFields.email || emptyFields.password) {
+        setFieldErrors(emptyFields);
+        return;
+      }
       const user = await loginUser(normalizeEmail(email), password);
       onAuthenticated(user);
     } catch (err: unknown) {
@@ -303,6 +333,7 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
 
       if (nextError === t("auth.errors.emailNotVerified")) {
         setPassword("");
+        setIsVerifyEmailLocked(true);
         setMode("verify");
       }
     } finally {
@@ -358,18 +389,18 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
     ? t("auth.actions.login")
     : mode === "register"
     ? t("auth.actions.register")
+    : (mode === "forgot" || mode === "verify") && resendWaitSeconds > 0
+    ? t("auth.actions.resendRecoveryIn", { seconds: resendWaitSeconds })
     : mode === "forgot"
-    ? passwordResetWaitSeconds > 0
-      ? t("auth.actions.resendRecoveryIn", {
-          seconds: passwordResetWaitSeconds,
-        })
-      : t("auth.actions.sendEmail")
+    ? t("auth.actions.sendEmail")
     : mode === "verify"
     ? t("auth.actions.resendVerification")
     : t("auth.actions.savePassword");
   const shouldConstrainPassword = mode !== "login";
   const isSubmitDisabled =
-    loading || (mode === "forgot" && passwordResetWaitSeconds > 0);
+    loading ||
+    ((mode === "forgot" || mode === "verify") && resendWaitSeconds > 0);
+  const isEmailReadOnly = mode === "verify" && isVerifyEmailLocked;
   if (isResolvingUrl) {
     return (
       <div
@@ -448,6 +479,8 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
             </svg>
           )}
         </button>
+        {/* login, sign-up and password screens (RD-595) */}
+        <PageLanguageSelect className="auth-page__language" />
         <h1 className="auth-page__title">{title}</h1>
         <p className="auth-page__subtitle">{subtitle}</p>
         <form className="auth-page__form" onSubmit={handleSubmit} noValidate>
@@ -458,6 +491,7 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                 id="auth-username"
                 type="text"
                 placeholder={t("auth.placeholders.username")}
+                aria-describedby="auth-username-hint"
                 value={username}
                 onChange={(e) =>
                   setUsername(sanitizeUsernameInput(e.target.value))
@@ -475,6 +509,12 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                 autoCapitalize="none"
                 autoFocus
               />
+              <p
+                id="auth-username-hint"
+                className="auth-page__hint auth-page__hint--visible"
+              >
+                {t("auth.placeholders.usernameHint")}
+              </p>
             </div>
           )}
           {mode !== "reset" && (
@@ -485,7 +525,12 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                 type="email"
                 placeholder={t("auth.placeholders.email")}
                 value={email}
-                onChange={(e) => setEmail(sanitizeEmailInput(e.target.value))}
+                readOnly={isEmailReadOnly}
+                aria-readonly={isEmailReadOnly || undefined}
+                onChange={(e) => {
+                  setEmail(sanitizeEmailInput(e.target.value));
+                  setFieldErrors(({ email, ...rest }) => rest);
+                }}
                 onBeforeInput={preventUnsanitizedInput(sanitizeEmailInput)}
                 onPaste={pasteSanitizedInput(setEmail, sanitizeEmailInput)}
                 required
@@ -495,9 +540,20 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                 autoCapitalize="none"
                 inputMode="email"
                 autoFocus={
-                  mode === "login" || mode === "forgot" || mode === "verify"
+                  mode === "login" ||
+                  mode === "forgot" ||
+                  (mode === "verify" && !isEmailReadOnly)
+                }
+                aria-invalid={!!fieldErrors.email}
+                aria-describedby={
+                  fieldErrors.email ? "auth-email-error" : undefined
                 }
               />
+              {fieldErrors.email && (
+                <p id="auth-email-error" className="auth-page__field-error">
+                  {fieldErrors.email}
+                </p>
+              )}
             </div>
           )}
           {mode !== "forgot" && mode !== "verify" && (
@@ -516,15 +572,16 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                     : t("auth.placeholders.newPassword")
                 }
                 value={password}
-                onChange={(e) =>
+                onChange={(e) => {
                   setPassword(
                     shouldConstrainPassword
                       ? sanitizePasswordInput(e.target.value)
                       : Array.from(e.target.value)
                           .slice(0, AUTH_FIELD_LIMITS.password.max)
                           .join(""),
-                  )
-                }
+                  );
+                  setFieldErrors(({ password, ...rest }) => rest);
+                }}
                 onBeforeInput={
                   shouldConstrainPassword
                     ? preventUnsanitizedInput(sanitizePasswordInput)
@@ -546,10 +603,20 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                   mode === "login" ? "current-password" : "new-password"
                 }
                 autoFocus={mode === "reset"}
+                aria-invalid={!!fieldErrors.password}
                 aria-describedby={
-                  shouldConstrainPassword ? "auth-password-hint" : undefined
+                  shouldConstrainPassword
+                    ? "auth-password-hint"
+                    : fieldErrors.password
+                    ? "auth-password-error"
+                    : undefined
                 }
               />
+              {fieldErrors.password && (
+                <p id="auth-password-error" className="auth-page__field-error">
+                  {fieldErrors.password}
+                </p>
+              )}
               {shouldConstrainPassword && (
                 <p id="auth-password-hint" className="auth-page__hint">
                   {t("auth.placeholders.newPassword")}

@@ -1,6 +1,6 @@
 import clsx from "clsx";
 
-import { MQ_MIN_WIDTH_DESKTOP, type EditorInterface } from "@excalidraw/common";
+import type { EditorInterface } from "@excalidraw/common";
 
 import { t } from "../../i18n";
 import { Button } from "../Button";
@@ -21,20 +21,18 @@ const LiveCollaborationTrigger = ({
 } & React.ButtonHTMLAttributes<HTMLButtonElement>) => {
   const appState = useUIAppState();
 
-  const showIconOnly =
-    editorInterface?.formFactor !== "desktop" ||
-    appState.width < MQ_MIN_WIDTH_DESKTOP;
-
+  // RD-573: icon-only on every screen size (it used to switch to text >1440px)
   return (
     <Button
       {...rest}
       className={clsx("collab-button", { active: isCollaborating })}
       type="button"
       onSelect={onSelect}
-      style={{ position: "relative", width: showIconOnly ? undefined : "auto" }}
+      style={{ position: "relative" }}
       title={t("labels.liveCollaboration")}
+      aria-label={t("labels.share")}
     >
-      {showIconOnly ? share : t("labels.share")}
+      {share}
       {appState.collaborators.size > 0 && (
         <div className="CollabButton-collaborators">
           {appState.collaborators.size}

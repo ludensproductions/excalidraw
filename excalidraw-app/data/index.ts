@@ -101,6 +101,9 @@ export type SocketUpdateDataSource = {
   COLLABORATION_CLOSED: {
     type: WS_SUBTYPES.COLLABORATION_CLOSED;
   };
+  MEMBERS_CHANGED: {
+    type: WS_SUBTYPES.MEMBERS_CHANGED;
+  };
   MOUSE_LOCATION: {
     type: WS_SUBTYPES.MOUSE_LOCATION;
     payload: {
@@ -188,15 +191,18 @@ export const getCollaborationLink = (data: {
   roomId: string;
   roomKey: string;
 }) => {
-  return `${window.location.origin}${window.location.pathname}#room=${data.roomId},${data.roomKey}`;
+  // RD-574: links always point at the site root, not at /board/<uuid>
+  return `${window.location.origin}/#room=${data.roomId},${data.roomKey}`;
 };
 
-export const getReadOnlyCollaborationLink = (data: {
-  roomId: string;
-  roomKey: string;
-}) => {
-  return `${window.location.origin}${window.location.pathname}#room=${data.roomId},${data.roomKey},ro`;
+// RD-572: the view-only link carries its own token, not the room key, so it
+// can't be edited into the edit link (see 0025_view_only_links.sql)
+export const getReadOnlyCollaborationLink = (viewToken: string) => {
+  return `${window.location.origin}/#view=${viewToken}`;
 };
+
+export const getViewLinkToken = (hash: string) =>
+  hash.match(/^#view=([a-zA-Z0-9]+)$/)?.[1] ?? null;
 
 /**
  * Decodes shareLink data using the legacy buffer format.
@@ -235,10 +241,15 @@ const legacy_decodeFromBackend = async ({
   };
 };
 
+export type ImportedCopyLinkData = ImportedDataState & {
+  copyFrom?: string;
+  copyBoard?: string;
+};
+
 export const importFromBackend = async (
   id: string,
   decryptionKey: string,
-): Promise<ImportedDataState> => {
+): Promise<ImportedCopyLinkData> => {
   try {
     const buffer = await loadShareLinkFromFirebase(id);
 
@@ -254,7 +265,7 @@ export const importFromBackend = async (
           decryptionKey,
         },
       );
-      const data: ImportedDataState = JSON.parse(
+      const data: ImportedCopyLinkData = JSON.parse(
         new TextDecoder().decode(decodedBuffer),
       );
 
@@ -262,6 +273,8 @@ export const importFromBackend = async (
         elements: data.elements || null,
         appState: data.appState || null,
         files: data.files || undefined,
+        copyFrom: data.copyFrom,
+        copyBoard: data.copyBoard,
       };
     } catch (error: any) {
       console.warn(
@@ -294,9 +307,15 @@ export const exportToBackend = async (
 ): Promise<ExportToBackendResult> => {
   const encryptionKey = await generateEncryptionKey("string");
 
+  // RD-574: sender and board name travel inside the encrypted payload instead
+  // of ?copyFrom=&copyBoard= query params (shorter link, no email in the URL)
   const payload = await compressData(
     new TextEncoder().encode(
-      serializeAsJSON(elements, appState, files, "database"),
+      JSON.stringify({
+        ...JSON.parse(serializeAsJSON(elements, appState, files, "database")),
+        copyFrom: metadata?.creatorName?.trim() || undefined,
+        copyBoard: metadata?.boardName?.trim() || undefined,
+      }),
     ),
     { encryptionKey },
   );
@@ -333,19 +352,9 @@ export const exportToBackend = async (
       };
     }
 
-    const url = new URL(window.location.href);
     // We need to store the key (and less importantly the id) as hash instead
     // of queryParam in order to never send it to the server
-    url.hash = `json=${result.id},${encryptionKey}`;
-    const creatorName = metadata?.creatorName?.trim();
-    const boardName = metadata?.boardName?.trim();
-    if (creatorName) {
-      url.searchParams.set("copyFrom", creatorName);
-    }
-    if (boardName) {
-      url.searchParams.set("copyBoard", boardName);
-    }
-    const urlString = url.toString();
+    const urlString = `${window.location.origin}/#json=${result.id},${encryptionKey}`;
 
     await saveFilesToFirebase({
       prefix: `/files/shareLinks/${result.id}`,

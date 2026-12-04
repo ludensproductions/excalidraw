@@ -1,4 +1,6 @@
+import { preventUnload } from "@excalidraw/common";
 import { exportToBlob } from "@excalidraw/excalidraw";
+import { hashElementsVersion } from "@excalidraw/element";
 import { t } from "@excalidraw/excalidraw/i18n";
 import { useCallback, useEffect, useRef } from "react";
 
@@ -9,6 +11,7 @@ import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
 import {
   activeBoardAtom,
   appJotaiStore,
+  autoSaveStatusAtom,
   isReadOnlySessionAtom,
   useAtomValue,
 } from "../app-jotai";
@@ -21,7 +24,25 @@ import {
 import { dashboardState } from "../dashboardState";
 import { DrawingsStore } from "../data/DrawingsStore";
 
+import type { AutoSaveStatus } from "../app-jotai";
+
 const AUTO_SAVE_DELAY = 3000; // ms after last change
+// while the user keeps editing without pausing, save at least this often (RD-589)
+const AUTO_SAVE_MAX_WAIT = 15000;
+
+// What a save persists; used to tell real changes from scroll/selection ones.
+const getSceneKey = (snapshot: AutoSaveSnapshot) =>
+  `${hashElementsVersion(snapshot.elements)}:${
+    snapshot.appState.viewBackgroundColor
+  }:${Object.keys(snapshot.files).length}`;
+
+// Debounce with a ceiling: 3 s after the last change, but never later than
+// AUTO_SAVE_MAX_WAIT after the first change of the batch.
+export const getAutoSaveDelay = (pendingSince: number, now: number) =>
+  Math.max(
+    0,
+    Math.min(AUTO_SAVE_DELAY, pendingSince + AUTO_SAVE_MAX_WAIT - now),
+  );
 
 export type AutoSaveSnapshot = {
   elements: readonly OrderedExcalidrawElement[];
@@ -97,6 +118,18 @@ export const useAutoSaveBoard = () => {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightSaveRef = useRef<Promise<void> | null>(null);
   const queuedSaveRef = useRef(false);
+  const pendingSinceRef = useRef<number | null>(null);
+  // scene key of what is already persisted (the loaded scene, then each save)
+  const savedKeyRef = useRef<string | null>(null);
+  const lastSaveFailedRef = useRef(false);
+
+  const setStatus = (status: AutoSaveStatus) =>
+    appJotaiStore.set(autoSaveStatusAtom, status);
+
+  useEffect(() => {
+    setStatus("idle");
+    return () => setStatus("idle");
+  }, []);
 
   useEffect(() => {
     activeBoardRef.current = activeBoard;
@@ -119,6 +152,22 @@ export const useAutoSaveBoard = () => {
     activeRoomLinkRef.current = activeRoomLink;
   }, [activeRoomLink]);
 
+  // Same rules runSave applies: guests and read-only sessions don't own a
+  // private board, so nothing of theirs is "unsaved".
+  const hasUnsavedChanges = useCallback(
+    () =>
+      !!snapshotRef.current &&
+      !snapshotRef.current.appState.isLoading &&
+      savedKeyRef.current !== null &&
+      getSceneKey(snapshotRef.current) !== savedKeyRef.current &&
+      !dashboardState.isAutoSaveSuppressed() &&
+      !(
+        isCollaboratingRef.current &&
+        (!isCollaborationOwnerRef.current || isReadOnlySessionRef.current)
+      ),
+    [],
+  );
+
   const runSave = useCallback(async () => {
     if (dashboardState.isAutoSaveSuppressed()) {
       return;
@@ -132,6 +181,7 @@ export const useAutoSaveBoard = () => {
     }
 
     const { elements, appState, files } = scene;
+    const sceneKey = getSceneKey(snapshotRef.current!);
 
     // Don't auto-create an empty new board
     if (!board.id && elements.length === 0) {
@@ -203,6 +253,8 @@ export const useAutoSaveBoard = () => {
         target.id,
       );
       ensuredBoardIdRef.current = record.id;
+      savedKeyRef.current = sceneKey;
+      lastSaveFailedRef.current = false;
       if (!board.id) {
         // First autosave for a brand-new board: remember the id so subsequent
         // saves update the same record instead of creating new ones.
@@ -211,7 +263,8 @@ export const useAutoSaveBoard = () => {
         appJotaiStore.set(activeBoardAtom, next);
       }
     } catch {
-      // auto-save failures are silent
+      // shown by the status indicator; the next change retries
+      lastSaveFailedRef.current = true;
     }
   }, []);
 
@@ -223,13 +276,23 @@ export const useAutoSaveBoard = () => {
     }
 
     const saves = (async () => {
+      let showedSaving = false;
       try {
         do {
           queuedSaveRef.current = false;
+          if (hasUnsavedChanges()) {
+            showedSaving = true;
+            setStatus("saving");
+          }
           await runSave();
         } while (queuedSaveRef.current);
       } finally {
         inFlightSaveRef.current = null;
+        if (hasUnsavedChanges()) {
+          setStatus(lastSaveFailedRef.current ? "error" : "unsaved");
+        } else if (showedSaving) {
+          setStatus("saved");
+        }
       }
     })();
     inFlightSaveRef.current = saves;
@@ -237,22 +300,32 @@ export const useAutoSaveBoard = () => {
     // version older than the one still being saved
     dashboardState.trackPendingSave(saves);
     return saves;
-  }, [runSave]);
+  }, [runSave, hasUnsavedChanges]);
 
   const scheduleAutoSave = useCallback(
     (snapshot?: AutoSaveSnapshot) => {
       if (snapshot) {
         snapshotRef.current = snapshot;
+        if (savedKeyRef.current === null && !snapshot.appState.isLoading) {
+          // the first scene the editor reports is the one loaded from the server
+          savedKeyRef.current = getSceneKey(snapshot);
+        }
+      }
+      if (hasUnsavedChanges() && !inFlightSaveRef.current) {
+        setStatus(lastSaveFailedRef.current ? "error" : "unsaved");
       }
       if (timerRef.current) {
         clearTimeout(timerRef.current);
       }
+      const now = Date.now();
+      pendingSinceRef.current ??= now;
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
+        pendingSinceRef.current = null;
         void doSave();
-      }, AUTO_SAVE_DELAY);
+      }, getAutoSaveDelay(pendingSinceRef.current, now));
     },
-    [doSave],
+    [doSave, hasUnsavedChanges],
   );
 
   // Flush any pending debounced save immediately and await completion.
@@ -261,6 +334,7 @@ export const useAutoSaveBoard = () => {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    pendingSinceRef.current = null;
     await doSave();
   }, [doSave]);
 
@@ -270,6 +344,7 @@ export const useAutoSaveBoard = () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
         timerRef.current = null;
+        pendingSinceRef.current = null;
         void doSave();
       }
     };
@@ -278,13 +353,23 @@ export const useAutoSaveBoard = () => {
         flush();
       }
     };
-    window.addEventListener("beforeunload", flush);
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      flush();
+      // the save above may not finish before the page goes away (RD-589)
+      if (
+        hasUnsavedChanges() &&
+        import.meta.env.VITE_APP_DISABLE_PREVENT_UNLOAD !== "true"
+      ) {
+        preventUnload(event);
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [doSave]);
+  }, [doSave, hasUnsavedChanges]);
 
   // Flush pending save on unmount (e.g. when navigating back to the dashboard)
   useEffect(() => {

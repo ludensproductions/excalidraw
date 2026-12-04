@@ -389,7 +389,11 @@ import {
 
 import { Fonts } from "../fonts";
 import { editorJotaiStore, type WritableAtom } from "../editor-jotai";
-import { ImageSceneDataError } from "../errors";
+import {
+  ImageSceneDataError,
+  assertSceneFile,
+  getSceneFileErrorMessage,
+} from "../errors";
 import {
   getSnapLinesAtPointer,
   snapDraggedElements,
@@ -7450,6 +7454,11 @@ class App extends React.Component<AppProps, AppState> {
       event.button !== POINTER_BUTTON.TOUCH &&
       event.button !== POINTER_BUTTON.ERASER
     ) {
+      // no pointerup handler is registered for these (e.g. right-click opens
+      // the context menu), so don't leave `cursorButton` stuck at "down":
+      // the library "+" tile only refreshes its pending selection when it's
+      // "up", and kept re-adding stale elements (RD-585)
+      this.setState({ cursorButton: "up" });
       return;
     }
 
@@ -11760,6 +11769,7 @@ class App extends React.Component<AppProps, AppState> {
       const elements = this.scene.getElementsIncludingDeleted();
       let ret;
       try {
+        assertSceneFile(file, [".excalidraw", ".excalidrawlib"]);
         ret = await loadSceneOrLibraryFromBlob(
           file,
           this.state,
@@ -11779,12 +11789,9 @@ class App extends React.Component<AppProps, AppState> {
           });
           return;
         }
-        const errorMessage = imageSceneDataError
-          ? t("alerts.cannotRestoreFromImage")
-          : t("alerts.couldNotLoadInvalidFile");
         this.setState({
           isLoading: false,
-          errorMessage,
+          errorMessage: getSceneFileErrorMessage(error),
         });
       }
       if (!ret) {

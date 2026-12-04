@@ -179,6 +179,32 @@ html.dark .app-swal .swal2-loader {
   padding: 0.8rem 0.95rem;
 }
 
+// "Deshacer"-style link button inside a toast
+.app-swal__toast-actions {
+  margin: 0 0 0 0.5rem;
+  padding: 0;
+}
+
+.app-swal__toast-action {
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: #6965db;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(105, 101, 219, 0.12);
+  }
+}
+
+html.dark .app-swal__toast-action {
+  color: #a5a3f5;
+}
+
 .app-swal__toast-title {
   margin: 0;
   padding: 0;

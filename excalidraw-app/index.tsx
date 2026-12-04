@@ -2,13 +2,16 @@ import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import { t, setLanguage } from "@excalidraw/excalidraw/i18n";
+import { installTitleTooltips } from "@excalidraw/excalidraw/components/Tooltip";
 
 import ExcalidrawApp from "./App";
 import {
   activeBoardAtom,
   appJotaiStore,
   hasDashboardBackAtom,
+  useAtomValue,
 } from "./app-jotai";
+import { appLangCodeAtom } from "./app-language/language-state";
 import { appDialog } from "./appDialog";
 import { AuthPage } from "./auth/AuthPage";
 import {
@@ -20,7 +23,9 @@ import {
 } from "./auth/authStore";
 import { Dashboard } from "./components/Dashboard";
 import { dashboardState } from "./dashboardState";
+import { getViewLinkToken } from "./data";
 import { DrawingsStore } from "./data/DrawingsStore";
+import { SharedBoardsStore } from "./data/SharedBoardsStore";
 import { getErrorMessage } from "./errorMessages";
 import {
   hasExternalLinkInUrl,
@@ -41,7 +46,42 @@ type AppView =
 // Where a signed-in user lands: a shared/copy link, the board in the URL
 // (a reload while editing it), or the dashboard. Used after logging in and
 // when the page loads with a session already open.
+// RD-572: a view-only link (#view=<token>) is swapped for the room it points
+// to once the server has registered this user as a read-only member; the
+// editor then opens it like any read-only room link
+const resolveViewLinkInUrl = async () => {
+  const token = getViewLinkToken(window.location.hash);
+  if (!token) {
+    return;
+  }
+  const room = await appDialog
+    .withLoading(t("app.openingBoard"), () =>
+      SharedBoardsStore.joinByViewToken(
+        token,
+        getCurrentUser()?.username || "",
+      ),
+    )
+    .catch((error) => {
+      console.error("Failed to open view-only link:", error);
+      return null;
+    });
+  if (!room) {
+    window.history.replaceState({}, "", "/");
+    await appDialog.error(
+      t("app.couldNotOpenBoard"),
+      t("app.viewLinkUnavailable"),
+    );
+    return;
+  }
+  window.history.replaceState(
+    {},
+    "",
+    `/#room=${room.roomId},${room.roomKey},ro`,
+  );
+};
+
 const resolveSignedInView = async (): Promise<AppView> => {
+  await resolveViewLinkInUrl();
   if (hasExternalLinkInUrl()) {
     return { type: "editor", boardId: null, key: Date.now() };
   }
@@ -64,6 +104,8 @@ const resolveSignedInView = async (): Promise<AppView> => {
 };
 
 const AppRoot: React.FC = () => {
+  // re-render login and dashboard when the language changes (RD-595)
+  useAtomValue(appLangCodeAtom, { store: appJotaiStore });
   const [user, setUser] = useState<AuthUser | null>(getCurrentUser);
   const [authReady, setAuthReady] = useState<boolean>(isAuthHydrated);
   const [view, setView] = useState<AppView>(() => {
@@ -119,7 +161,11 @@ const AppRoot: React.FC = () => {
   }, []);
 
   // open it the same way a fresh load with that link does
-  useExternalLinkNavigation(view.type === "dashboard", () => {
+  useExternalLinkNavigation(view.type === "dashboard", async () => {
+    await resolveViewLinkInUrl();
+    if (!hasExternalLinkInUrl()) {
+      return;
+    }
     dashboardState.setAutoSaveSuppressed(false);
     dashboardState.setPendingBoard(null);
     // the link isn't one of the user's boards: don't let the autosave
@@ -278,7 +324,7 @@ const AppRoot: React.FC = () => {
     const currentMember = board.members.find((m) => m.userId === user!.id);
     const isReadOnly = currentMember?.readOnly ?? false;
     const suffix = isReadOnly ? ",ro" : "";
-    const roomUrl = `${window.location.origin}${window.location.pathname}#room=${board.roomId},${board.roomKey}${suffix}`;
+    const roomUrl = `${window.location.origin}/#room=${board.roomId},${board.roomKey}${suffix}`;
     window.history.pushState({}, "", roomUrl);
     setView({ type: "editor", boardId: null, key: Date.now() });
   };
@@ -337,6 +383,7 @@ const bootstrap = async () => {
   await setLanguage({ code: getPreferredLanguage(), label: "" });
   document.title = t("app.documentTitle");
   registerSW();
+  installTitleTooltips();
   root.render(
     <StrictMode>
       <AppRoot />

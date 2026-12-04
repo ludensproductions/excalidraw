@@ -164,7 +164,7 @@
     "sidebarLock": "Keep sidebar open",
     "selectAllElementsInFrame": "Select all elements in frame",
     "removeAllElementsFromFrame": "Remove all elements from frame",
-    "eyeDropper": "Pick color from canvas",
+    "eyeDropper": "Pick a color with the eyedropper",
     "prompt": "Prompt",
     "followUs": "Follow us",
     "discordChat": "Internal chat",
@@ -246,6 +246,7 @@
     "zenMode": "Zen mode",
     "objectsSnapMode": "Snap to objects",
     "exitZenMode": "Exit zen mode",
+    "exitViewMode": "Exit view mode",
     "cancel": "Cancel",
     "saveLibNames": "Save name(s) and exit",
     "clear": "Clear",
@@ -261,7 +262,7 @@
     "clearReset": "This will clear the whole canvas. Are you sure?",
     "couldNotCreateShareableLink": "Couldn't create shareable link.",
     "couldNotCreateShareableLinkTooBig": "Couldn't create shareable link: the scene is too big",
-    "couldNotLoadInvalidFile": "Couldn't load invalid file",
+    "couldNotLoadInvalidFile": "The file couldn't be opened: it's damaged or isn't a valid board. Only .excalidraw files are allowed, like the ones created with \"Save to disk\".",
     "importBackendFailed": "Importing from backend failed.",
     "cannotExportEmptyCanvas": "Cannot export empty canvas.",
     "couldNotCopyToClipboard": "Couldn't copy to clipboard.",
@@ -274,7 +275,9 @@
     "errorRemovingFromLibrary": "Couldn't remove item from the library",
     "confirmAddLibrary": "This will add {{numShapes}} shape(s) to your library. Are you sure?",
     "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
-    "cannotRestoreFromImage": "Scene couldn't be restored from this image file",
+    "sceneFileNotSupported": "This file type isn't supported. Only .excalidraw files up to {{max}} MB are allowed, like the ones created with \"Save to disk\".",
+    "sceneFileTooBig": "The board is {{size}} MB and the maximum allowed is {{max}} MB. If it has very large images, remove or shrink them and save it to disk again.",
+    "cannotRestoreFromImage": "This image doesn't contain a board, so it can't be opened. To add it to your drawing, use the Image tool (4 MB max).",
     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
     "resetLibrary": "This will clear your library. Are you sure?",
     "removeItemsFromsLibrary": "Delete {{count}} item(s) from library?",
@@ -289,7 +292,7 @@
     "svgImageInsertError": "Couldn't insert SVG image. The SVG markup looks invalid.",
     "failedToFetchImage": "Failed to fetch image.",
     "cannotResolveCollabServer": "Couldn't connect to the collab server. Please reload the page and try again.",
-    "importLibraryError": "Couldn't load library",
+    "importLibraryError": "Couldn't load the library. Only Excalidraw library files (.excalidrawlib) can be opened.",
     "saveLibraryError": "Couldn't save library to storage. Please save your library to a file locally to make sure you don't lose changes.",
     "collabSaveFailed": "Couldn't save to the backend database. If problems persist, you should save your file locally to ensure you don't lose your work.",
     "collabSaveFailed_sizeExceeded": "Couldn't save to the backend database, the canvas seems to be too big. You should save the file locally to ensure you don't lose your work.",
@@ -400,7 +403,19 @@
     "or": "Or",
     "editLink": "Collaborate link (can edit)",
     "viewOnlyLink": "View-only link (can view)",
-    "qrCodeLabel": "QR code for collaboration link"
+    "qrCodeLabel": "QR code for collaboration link",
+    "qrEditMode": "Can edit",
+    "qrViewOnlyMode": "View only",
+    "qrViewOnlyCaption": "This code opens the view-only link: anyone who scans it can see the board but not edit it.",
+    "qrEditCaption": "Invite your friends to scan this code to edit the board. Anyone who scans it can change it.",
+    "members": "People on the board",
+    "noMembersYet": "No one has joined yet.",
+    "removeMemberTitle": "Remove {{name}}'s access?",
+    "removeMemberText": "They'll leave the board right away and can't join with the link until you give them access again here.",
+    "memberRemoved": "{{name}} no longer has access",
+    "noAccess": "No access",
+    "memberAccess": "{{name}}'s permission",
+    "memberRestored": "{{name}} can join again with the link"
   },
   "roomDialog": {
     "desc_intro": "Invite people to collaborate on your drawing.",
@@ -604,7 +619,12 @@
     "shades": "Shades",
     "hexCode": "Hex code",
     "noShades": "No shades available for this color",
-    "shade": "Shade"
+    "shade": "Shade",
+    "customColor": "Pick any color",
+    "favorites": "Favorites",
+    "addFavorite": "☆ Save",
+    "removeFavorite": "★ Remove",
+    "noFavorites": "Save up to {{max}} colors here to keep them at hand."
   },
   "overwriteConfirm": {
     "action": {
@@ -623,7 +643,7 @@
       "loadFromFile": {
         "title": "Load from file",
         "button": "Load from file",
-        "description": "Loading from a file will <bold>replace your existing content</bold>.<br></br>You can back up your drawing first using one of the options below."
+        "description": "Loading from a file will <bold>replace your existing content</bold>.<br></br><bold>Only .excalidraw files are allowed</bold>, up to {{maxSize}} MB, like the ones created with \"Save to disk\".<br></br>You can back up your drawing first using one of the options below."
       },
       "shareableLink": {
         "title": "Load from link",
@@ -700,6 +720,10 @@
     "home": "Home",
     "back": "← Back",
     "backToHome": "Back to home",
+    "autoSaveUnsaved": "Unsaved",
+    "autoSaveSaving": "Saving…",
+    "autoSaveSaved": "Saved",
+    "autoSaveError": "Couldn't save",
     "sendCopy": "Send copy",
     "sendCopyTitle": "Send copy to another user",
     "copyLink": "Copy link",
@@ -748,6 +772,7 @@
     "boardDeletedSuccessfully": "Board deleted",
     "delete": "Delete",
     "comments": "Comments",
+    "unreadComments": "{{count}} new comments",
     "refresh": "Refresh",
     "writeComment": "Write a comment...",
     "comment": "Comment",
@@ -766,6 +791,16 @@
     "couldNotComment": "Could not comment.",
     "couldNotEditComment": "Could not edit comment.",
     "couldNotDeleteComment": "Could not delete comment.",
+    "removedFromBoardTitle": "You no longer have access to this board",
+    "removedFromBoardText": "The owner removed you from the shared board. Ask them to give you access again and open the link once more.",
+    "permissionChangedToViewOnly": "The owner changed your permission to view only",
+    "permissionChangedToEdit": "The owner gave you permission to edit",
+    "referenceSelection": "Reference selection",
+    "referenceSelectionHint": "Select one or more elements on the board to reference them.",
+    "referencedElementsCount": "Referenced elements: {{count}}",
+    "removeReference": "Remove reference",
+    "showReferencedElements": "Show on board ({{count}})",
+    "referencedElementsMissing": "The referenced elements are no longer on the board.",
     "user": "User",
     "logOut": "Log out",
     "switchToLight": "Switch to light mode",
@@ -773,6 +808,10 @@
     "justNow": "Just now",
     "minutesAgo": "{{count}} min ago",
     "hoursAgo": "{{count}} h ago",
+    "editedJustNow": "Edited just now",
+    "editedMinutesAgo": "Edited {{count}} min ago",
+    "editedHoursAgo": "Edited {{count}} h ago",
+    "editedOn": "Edited {{date}}",
     "gotIt": "Got it",
     "confirm": "Confirm",
     "fieldRequired": "This field is required.",
@@ -851,6 +890,7 @@
     "couldNotSaveBoard": "Could not save the board.",
     "couldNotOpenBoard": "Could not open the board",
     "boardUnavailable": "The board no longer exists or you don't have access to it.",
+    "viewLinkUnavailable": "The view-only link isn't valid, the shared board was closed, or you no longer have access.",
     "documentTitle": "Excalidraw | Collaborative whiteboard"
   },
   "auth": {
@@ -876,7 +916,8 @@
       "confirmPassword": "Confirm password"
     },
     "placeholders": {
-      "username": "Your name",
+      "username": "e.g. john_doe",
+      "usernameHint": "Pick a unique username. You can use letters, numbers, spaces, dots, hyphens and underscores.",
       "email": "email@example.com",
       "password": "Your password",
       "newPassword": "Min. 8 characters: uppercase, lowercase, number & symbol",
@@ -935,6 +976,7 @@
       "oauthUnavailable": "This sign-in option is not available right now.",
       "oauthEmailRequired": "Your Discord or Microsoft account has no verified email. Verify it there and try again.",
       "emailRequired": "Enter your email address.",
+      "passwordRequired": "Enter your password.",
       "verificationLinkExpired": "The verification link has expired. Request a new verification email.",
       "verificationLinkInvalid": "This link is no longer valid. Check your most recent email or request a new one.",
       "verificationResendTooSoon": "Wait {{seconds}} seconds before requesting another verification email.",
@@ -965,6 +1007,17 @@
       "currentPasswordRequired": "Enter your current password.",
       "currentPasswordWrong": "The current password is incorrect.",
       "samePassword": "The new password must be different from the current one."
+    },
+    "deleteAccount": {
+      "title": "Danger zone: delete account",
+      "consequences": "Your profile, your boards, the shared boards you created (they close for everyone), your comments and your access to others' boards will be deleted. This can't be undone.",
+      "sendCode": "Delete my account",
+      "codeSent": "We sent a code to {{email}}. Enter it to confirm.",
+      "code": "Confirmation code",
+      "codeRequired": "Enter the code we sent you.",
+      "confirm": "Delete permanently",
+      "invalidCode": "The code is invalid or has expired.",
+      "deleted": "Your account was deleted"
     }
   },
   "serverErrors": {

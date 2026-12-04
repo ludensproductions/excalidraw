@@ -37,25 +37,31 @@ export const appDialog = {
     title: string;
     icon?: Extract<DialogIcon, "success" | "error" | "warning" | "info">;
     timer?: number;
-  }): Promise<void> {
+    /** optional button (e.g. "Deshacer"); resolves true when it's clicked */
+    actionText?: string;
+  }): Promise<boolean> {
     const optionsBase = baseOptions();
 
-    await Swal.fire({
+    const result = await Swal.fire({
       ...optionsBase,
       title: options.title,
       icon: options.icon ?? "success",
       toast: true,
       position: "top-end",
       showCloseButton: false,
-      showConfirmButton: false,
-      timer: options.timer ?? 2600,
+      showConfirmButton: !!options.actionText,
+      confirmButtonText: options.actionText,
+      timer: options.timer ?? (options.actionText ? 6000 : 2600),
       timerProgressBar: true,
       customClass: {
         ...optionsBase.customClass,
         popup: `${optionsBase.customClass.popup} app-swal--toast`,
         title: "app-swal__toast-title",
+        confirmButton: "app-swal__toast-action",
+        actions: "app-swal__toast-actions",
       },
     });
+    return result.isConfirmed;
   },
 
   // non-dismissable spinner; the returned function closes it unless another

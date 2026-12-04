@@ -1,8 +1,13 @@
 import { renderHook } from "@testing-library/react";
 
-import { activeBoardAtom, appJotaiStore } from "../app-jotai";
+import {
+  activeBoardAtom,
+  appJotaiStore,
+  autoSaveStatusAtom,
+} from "../app-jotai";
 import { dashboardState } from "../dashboardState";
 import {
+  getAutoSaveDelay,
   getAutoSaveSceneData,
   resolveAutoSaveTargetBoardId,
   useAutoSaveBoard,
@@ -203,6 +208,61 @@ describe("useAutoSaveBoard (RD-512)", () => {
     expect(savedIds()).toEqual([["first"], ["second"]]);
     finishSave[0]();
     await tick();
+    unmount();
+  });
+});
+
+describe("useAutoSaveBoard status and max wait (RD-589)", () => {
+  // elements with real versionNonce so scene changes are detected
+  const scene = (nonce: number) =>
+    ({
+      elements: [{ id: "a", isDeleted: false, versionNonce: nonce }],
+      appState: { isLoading: false, viewBackgroundColor: "#fff" },
+      files: {},
+    } as unknown as AutoSaveSnapshot);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.save.mockReset();
+    mocks.save.mockImplementation(async (_data, id) => ({ id, name: "B" }));
+    dashboardState.setAutoSaveSuppressed(false);
+    appJotaiStore.set(activeBoardAtom, { id: "board-1", name: "B" });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("saves at most every 15 s while edits never pause", () => {
+    expect(getAutoSaveDelay(0, 0)).toBe(3000);
+    expect(getAutoSaveDelay(0, 13000)).toBe(2000);
+    expect(getAutoSaveDelay(0, 20000)).toBe(0);
+  });
+
+  it("goes unsaved -> saved, and the loaded scene is not unsaved", async () => {
+    const { result, unmount } = renderHook(() => useAutoSaveBoard());
+    result.current.scheduleAutoSave(scene(1));
+    expect(appJotaiStore.get(autoSaveStatusAtom)).toBe("idle");
+
+    result.current.scheduleAutoSave(scene(2));
+    expect(appJotaiStore.get(autoSaveStatusAtom)).toBe("unsaved");
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(appJotaiStore.get(autoSaveStatusAtom)).toBe("saved");
+    unmount();
+  });
+
+  it("shows the error and keeps warning when the save fails", async () => {
+    mocks.save.mockRejectedValueOnce(new Error("network"));
+    const { result, unmount } = renderHook(() => useAutoSaveBoard());
+    result.current.scheduleAutoSave(scene(1));
+    result.current.scheduleAutoSave(scene(2));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(appJotaiStore.get(autoSaveStatusAtom)).toBe("error");
+
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
     unmount();
   });
 });

@@ -8,7 +8,7 @@ import React, {
 } from "react";
 
 import { THEME, exportToBlob } from "@excalidraw/excalidraw";
-import { t } from "@excalidraw/excalidraw/i18n";
+import { getLanguage, t } from "@excalidraw/excalidraw/i18n";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowDownAZ,
@@ -20,13 +20,17 @@ import {
   faMagnifyingGlass,
   faMoon,
   faPenToSquare,
+  faLanguage,
   faRightFromBracket,
+  faShareNodes,
   faSun,
+  faTableCellsLarge,
   faTrashCan,
   faUser,
   faUserPen,
   faUserShield,
   faUserSlash,
+  faUsersGear,
 } from "@fortawesome/free-solid-svg-icons";
 import {
   getNonDeletedElements,
@@ -60,6 +64,8 @@ import { loadFilesFromFirebase, loadFromFirebase } from "../data/firebase";
 import { getErrorMessage } from "../errorMessages";
 import { useHandleAppTheme } from "../useHandleAppTheme";
 
+import { PageLanguageSelect } from "../app-language/LanguageList";
+
 import { ProfileDialog } from "./ProfileDialog";
 
 import "./Dashboard.scss";
@@ -68,24 +74,27 @@ import type { AuthUser } from "../auth/authStore";
 import type { DrawingRecord } from "../data/DrawingsStore";
 import type { SharedBoard } from "../data/SharedBoardsStore";
 
-const formatDate = (ts: number): string => {
-  const d = new Date(ts);
-  const now = Date.now();
-  const diff = now - ts;
+// `edited` labels the date as the board's last edit (RD-611)
+export const formatDate = (ts: number, edited = false): string => {
+  const diff = Date.now() - ts;
   if (diff < 60_000) {
-    return t("app.justNow");
+    return t(edited ? "app.editedJustNow" : "app.justNow");
   }
   if (diff < 3_600_000) {
-    return t("app.minutesAgo", { count: Math.floor(diff / 60_000) });
+    const count = Math.floor(diff / 60_000);
+    return t(edited ? "app.editedMinutesAgo" : "app.minutesAgo", { count });
   }
   if (diff < 86_400_000) {
-    return t("app.hoursAgo", { count: Math.floor(diff / 3_600_000) });
+    const count = Math.floor(diff / 3_600_000);
+    return t(edited ? "app.editedHoursAgo" : "app.hoursAgo", { count });
   }
-  return d.toLocaleDateString(undefined, {
-    month: "short",
+  // always with the year, in the app's language: "14 oct 2026"
+  const date = new Date(ts).toLocaleDateString(getLanguage().code, {
     day: "numeric",
-    year: d.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined,
+    month: "short",
+    year: "numeric",
   });
+  return edited ? t("app.editedOn", { date }) : date;
 };
 
 const PencilIcon = () => (
@@ -337,7 +346,7 @@ const BoardCard: React.FC<BoardCardProps> = ({
           {board.name}
         </span>
         <span className="dashboard__card-date">
-          {formatDate(board.updatedAt)}
+          {formatDate(board.updatedAt, true)}
         </span>
       </div>
       <div className="dashboard__card-actions">
@@ -1431,16 +1440,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <button
             className={`dashboard__tab${activeTab === "all" ? " active" : ""}`}
             onClick={() => setActiveTab("all")}
+            title={t("app.myBoards")}
+            aria-label={t("app.myBoards")}
           >
-            {t("app.myBoards")}
+            {/* phones show only the icon (RD-594) */}
+            <FontAwesomeIcon
+              icon={faTableCellsLarge}
+              className="dashboard__tab-icon"
+            />
+            <span className="dashboard__tab-label">{t("app.myBoards")}</span>
           </button>
           <button
             className={`dashboard__tab${
               activeTab === "shared" ? " active" : ""
             }`}
             onClick={() => setActiveTab("shared")}
+            title={t("app.shared")}
+            aria-label={t("app.shared")}
           >
-            {t("app.shared")}
+            <FontAwesomeIcon
+              icon={faShareNodes}
+              className="dashboard__tab-icon"
+            />
+            <span className="dashboard__tab-label">{t("app.shared")}</span>
             {sharedBoards.length > 0 && (
               <span className="dashboard__tab-badge">
                 {sharedBoards.length}
@@ -1453,8 +1475,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 activeTab === "users" ? " active" : ""
               }`}
               onClick={() => setActiveTab("users")}
+              title={t("app.userManagement")}
+              aria-label={t("app.userManagement")}
             >
-              {t("app.userManagement")}
+              <FontAwesomeIcon
+                icon={faUsersGear}
+                className="dashboard__tab-icon"
+              />
+              <span className="dashboard__tab-label">
+                {t("app.userManagement")}
+              </span>
               {managedUsers.length > 0 && (
                 <span className="dashboard__tab-badge">
                   {managedUsers.length}
@@ -1501,6 +1531,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <FontAwesomeIcon icon={isDark ? faSun : faMoon} />
                 {isDark ? t("app.switchToLight") : t("app.switchToDark")}
               </button>
+              {/* RD-595 */}
+              <label className="dashboard__user-menu-language">
+                <FontAwesomeIcon icon={faLanguage} />
+                <PageLanguageSelect />
+              </label>
               <button
                 role="menuitem"
                 className="dashboard__user-menu-logout"

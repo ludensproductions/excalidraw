@@ -25,6 +25,11 @@ export type BoardSaveStatus = "idle" | "saving" | "saved";
 
 export const boardSaveStatusAtom = atom<BoardSaveStatus>("idle");
 
+/** Autosave state of the open board, shown next to "Volver" (RD-589). */
+export type AutoSaveStatus = "idle" | "unsaved" | "saving" | "saved" | "error";
+
+export const autoSaveStatusAtom = atom<AutoSaveStatus>("idle");
+
 /** True while the user is in the editor having come from the dashboard. */
 export const hasDashboardBackAtom = atom(false);
 

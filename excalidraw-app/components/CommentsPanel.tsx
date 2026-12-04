@@ -1,10 +1,21 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useI18n } from "@excalidraw/excalidraw";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  useExcalidrawAPI,
+  useExcalidrawStateValue,
+  useI18n,
+} from "@excalidraw/excalidraw";
+import { getLanguage } from "@excalidraw/excalidraw/i18n";
 
 import { activeBoardAtom, useAtomValue } from "../app-jotai";
 import { appDialog } from "../appDialog";
 import { getCurrentUser } from "../auth/authStore";
-import { activeRoomLinkAtom } from "../collab/Collab";
+import { activeRoomLinkAtom, collabAPIAtom } from "../collab/Collab";
 import { CommentsStore } from "../data/CommentsStore";
 import { SharedBoardsStore } from "../data/SharedBoardsStore";
 import { getCollaborationLinkData } from "../data";
@@ -12,10 +23,12 @@ import { getCollaborationLinkData } from "../data";
 import "./CommentsPanel.scss";
 
 import type { BoardComment, CommentTarget } from "../data/CommentsStore";
+import type { SharedBoard } from "../data/SharedBoardsStore";
 
 const formatDate = (ts: number): string => {
   const d = new Date(ts);
-  return d.toLocaleString(undefined, {
+  // the language picked in the app, not the browser's (RD-599)
+  return d.toLocaleString(getLanguage().code, {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -41,10 +54,35 @@ const areCommentsEqual = (
   });
 };
 
+// Each member's current name on a shared board, by user id (RD-588)
+type MemberNames = Record<string, string>;
+
+const getMemberNames = (board: SharedBoard | null): MemberNames =>
+  Object.fromEntries(
+    (board?.members ?? []).map((member) => [member.userId, member.username]),
+  );
+
+/** Shared boards show the name each person currently uses on that board, so
+ *  renaming yourself in "Colaboración en directo" updates your comments too. */
+export const getCommentAuthorName = (
+  comment: BoardComment,
+  memberNames: MemberNames,
+) => memberNames[comment.userId] || comment.authorName;
+
+// grows the textarea with its content; CSS max-height caps it (RD-587)
+const fitTextareaHeight = (el: HTMLTextAreaElement | null) => {
+  if (!el) {
+    return;
+  }
+  el.style.height = "auto";
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+};
+
 export const CommentsPanel: React.FC = () => {
   const { t } = useI18n();
   const activeBoard = useAtomValue(activeBoardAtom);
   const activeRoomLink = useAtomValue(activeRoomLinkAtom);
+  const collabAPI = useAtomValue(collabAPIAtom);
   const currentUser = getCurrentUser();
   const [target, setTarget] = useState<CommentTarget | null>(null);
   const [isResolvingTarget, setIsResolvingTarget] = useState(false);
@@ -55,6 +93,17 @@ export const CommentsPanel: React.FC = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingBody, setEditingBody] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [memberNames, setMemberNames] = useState<MemberNames>({});
+  // elements the comment being written points at (RD-601)
+  const [referencedIds, setReferencedIds] = useState<string[]>([]);
+  const excalidrawAPI = useExcalidrawAPI();
+  const selectedElementIds = useExcalidrawStateValue("selectedElementIds");
+  const selectionIds = Object.keys(selectedElementIds ?? {});
+  const roomRef = useRef<{ roomId: string; roomKey: string } | null>(null);
+
+  useLayoutEffect(() => {
+    fitTextareaHeight(inputRef.current);
+  }, [body]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -64,6 +113,7 @@ export const CommentsPanel: React.FC = () => {
         activeRoomLink || window.location.href,
       );
 
+      roomRef.current = collabLinkData?.roomId ? collabLinkData : null;
       if (collabLinkData?.roomId) {
         setIsResolvingTarget(true);
         try {
@@ -73,6 +123,7 @@ export const CommentsPanel: React.FC = () => {
           );
 
           if (!isCancelled) {
+            setMemberNames(getMemberNames(sharedBoard));
             setTarget(
               sharedBoard
                 ? {
@@ -92,6 +143,7 @@ export const CommentsPanel: React.FC = () => {
       }
 
       setIsResolvingTarget(false);
+      setMemberNames({});
       setTarget(
         activeBoard.id
           ? { kind: "board", id: activeBoard.id, name: activeBoard.name }
@@ -117,10 +169,23 @@ export const CommentsPanel: React.FC = () => {
         setIsLoading(true);
       }
       try {
-        const nextComments = await CommentsStore.getAll(target);
+        const room = target.kind === "shared" ? roomRef.current : null;
+        const [nextComments, board] = await Promise.all([
+          CommentsStore.getAll(target),
+          room ? SharedBoardsStore.getByRoom(room.roomId, room.roomKey) : null,
+        ]);
         setComments((prev) =>
           areCommentsEqual(prev, nextComments) ? prev : nextComments,
         );
+        if (room) {
+          // names can change while the board is open
+          const nextNames = getMemberNames(board);
+          setMemberNames((prev) =>
+            JSON.stringify(prev) === JSON.stringify(nextNames)
+              ? prev
+              : nextNames,
+          );
+        }
       } catch (err) {
         if (!opts?.silent) {
           console.error("Failed to load comments:", err);
@@ -169,10 +234,15 @@ export const CommentsPanel: React.FC = () => {
       const comment = await CommentsStore.add({
         target,
         body: trimmed,
-        authorName: currentUser?.username || t("app.user"),
+        elementIds: referencedIds,
+        authorName:
+          (target.kind === "shared" && collabAPI?.getUsername()) ||
+          currentUser?.username ||
+          t("app.user"),
       });
       setComments((prev) => [...prev, comment]);
       setBody("");
+      setReferencedIds([]);
       inputRef.current?.focus();
     } catch (err) {
       console.error("Failed to add comment:", err);
@@ -183,6 +253,32 @@ export const CommentsPanel: React.FC = () => {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const showReferencedElements = (elementIds: string[]) => {
+    const elements = (excalidrawAPI?.getSceneElements() ?? []).filter(
+      (element) => elementIds.includes(element.id),
+    );
+    if (!excalidrawAPI || !elements.length) {
+      void appDialog.toast({
+        title: t("app.referencedElementsMissing"),
+        icon: "warning",
+      });
+      return;
+    }
+    excalidrawAPI.updateScene({
+      appState: {
+        selectedElementIds: Object.fromEntries(
+          elements.map((element) => [element.id, true as const]),
+        ),
+      },
+    });
+    excalidrawAPI.scrollToContent(elements, {
+      fitToViewport: true,
+      viewportZoomFactor: 0.5,
+      maxZoom: 1,
+      animate: true,
+    });
   };
 
   const startEdit = (comment: BoardComment) => {
@@ -292,13 +388,42 @@ export const CommentsPanel: React.FC = () => {
             }
           }}
         />
-        <button
-          className="comments-panel__send"
-          disabled={!body.trim() || isSaving}
-          onClick={() => void addComment()}
-        >
-          {isSaving ? t("app.sending") : t("app.comment")}
-        </button>
+        {referencedIds.length > 0 && (
+          <div className="comments-panel__reference comments-panel__reference--pending">
+            <span>
+              {t("app.referencedElementsCount", {
+                count: referencedIds.length,
+              })}
+            </span>
+            <button
+              className="comments-panel__reference-remove"
+              title={t("app.removeReference")}
+              aria-label={t("app.removeReference")}
+              onClick={() => setReferencedIds([])}
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <div className="comments-panel__composer-actions">
+          <button
+            className="comments-panel__action comments-panel__reference-add"
+            disabled={!selectionIds.length}
+            title={
+              selectionIds.length ? undefined : t("app.referenceSelectionHint")
+            }
+            onClick={() => setReferencedIds(selectionIds)}
+          >
+            {t("app.referenceSelection")}
+          </button>
+          <button
+            className="comments-panel__send"
+            disabled={!body.trim() || isSaving}
+            onClick={() => void addComment()}
+          >
+            {isSaving ? t("app.sending") : t("app.comment")}
+          </button>
+        </div>
       </div>
 
       <div className="comments-panel__list">
@@ -317,7 +442,7 @@ export const CommentsPanel: React.FC = () => {
               <div key={comment.id} className="comments-panel__item">
                 <div className="comments-panel__meta">
                   <span className="comments-panel__author">
-                    {comment.authorName}
+                    {getCommentAuthorName(comment, memberNames)}
                   </span>
                   <span className="comments-panel__date">
                     {formatDate(comment.updatedAt)}
@@ -329,7 +454,11 @@ export const CommentsPanel: React.FC = () => {
                       className="comments-panel__textarea comments-panel__textarea--edit"
                       value={editingBody}
                       rows={3}
-                      onChange={(event) => setEditingBody(event.target.value)}
+                      ref={fitTextareaHeight}
+                      onChange={(event) => {
+                        setEditingBody(event.target.value);
+                        fitTextareaHeight(event.target);
+                      }}
                     />
                     <div className="comments-panel__actions">
                       <button
@@ -350,6 +479,18 @@ export const CommentsPanel: React.FC = () => {
                 ) : (
                   <>
                     <div className="comments-panel__body">{comment.body}</div>
+                    {comment.elementIds.length > 0 && (
+                      <button
+                        className="comments-panel__reference"
+                        onClick={() =>
+                          showReferencedElements(comment.elementIds)
+                        }
+                      >
+                        {t("app.showReferencedElements", {
+                          count: comment.elementIds.length,
+                        })}
+                      </button>
+                    )}
                     {isOwn && (
                       <div className="comments-panel__actions">
                         <button

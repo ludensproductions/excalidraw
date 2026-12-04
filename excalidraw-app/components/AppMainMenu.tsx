@@ -12,21 +12,15 @@ import {
   activeBoardAtom,
   appJotaiStore,
   isReadOnlySessionAtom,
-  useAtom,
   useAtomValue,
 } from "../app-jotai";
 import { appDialog } from "../appDialog";
 import { getCurrentUser } from "../auth/authStore";
-import {
-  activeRoomLinkAtom,
-  collabAPIAtom,
-  isOwnerAtom,
-} from "../collab/Collab";
+import { collabAPIAtom, isOwnerAtom } from "../collab/Collab";
 import { LanguageList } from "../app-language/LanguageList";
-import { getCollaborationLinkData } from "../data";
 import { DrawingsStore } from "../data/DrawingsStore";
-import { SharedBoardsStore } from "../data/SharedBoardsStore";
 import { dashboardState } from "../dashboardState";
+import { useRenameBoard } from "../hooks/useRenameBoard";
 import { useSaveBoard } from "../hooks/useSaveBoard";
 import { getBoardMenuPermissions } from "../permissions/boardMenuPermissions";
 
@@ -61,8 +55,7 @@ export const AppMainMenu: React.FC<{
     saveLocalCopy,
     status: saveBoardStatus,
   } = useSaveBoard();
-  const [activeBoard, setActiveBoard] = useAtom(activeBoardAtom);
-  const activeRoomLink = useAtomValue(activeRoomLinkAtom);
+  const activeBoard = useAtomValue(activeBoardAtom);
   const collabAPI = useAtomValue(collabAPIAtom);
   const isCollaborationOwner = useAtomValue(isOwnerAtom);
   const isReadOnlySession = useAtomValue(isReadOnlySessionAtom);
@@ -89,69 +82,10 @@ export const AppMainMenu: React.FC<{
     }
   };
 
-  const renameSharedBoardIfNeeded = async (name: string) => {
-    if (!props.isCollaborating || !isCollaborationOwner || !activeRoomLink) {
-      return;
-    }
-
-    const linkData = getCollaborationLinkData(activeRoomLink);
-    if (!linkData) {
-      return;
-    }
-
-    await SharedBoardsStore.renameByRoom(
-      linkData.roomId,
-      linkData.roomKey,
-      name,
-    );
-  };
-
-  const handleRenameBoard = async () => {
-    if (!permissions.renameBoard) {
-      await appDialog.alert({
-        title: t("app.onlyOwnerCanRename"),
-        text: t("app.onlyOwnerCanRenameText"),
-        icon: "info",
-      });
-      return;
-    }
-
-    const trimmed = await appDialog.promptText({
-      title: t("app.renameBoard"),
-      label: t("app.newName"),
-      initialValue: activeBoard.name ?? "",
-      confirmButtonText: t("app.rename"),
-      requiredMessage: t("app.enterBoardName"),
-    });
-    if (!trimmed || trimmed === activeBoard.name) {
-      return;
-    }
-    const isTaken = await DrawingsStore.isNameTaken(
-      trimmed,
-      activeBoard.id ?? undefined,
-    );
-    if (isTaken) {
-      await appDialog.alert({
-        title: t("app.duplicateName"),
-        icon: "warning",
-      });
-      return;
-    }
-
-    if (activeBoard.id) {
-      await DrawingsStore.rename(activeBoard.id, trimmed);
-      await renameSharedBoardIfNeeded(trimmed);
-      setActiveBoard({ id: activeBoard.id, name: trimmed });
-      appJotaiStore.set(activeBoardAtom, { id: activeBoard.id, name: trimmed });
-      void appDialog.toast({ title: t("app.boardRenamedSuccessfully") });
-      return;
-    }
-
-    const record = await saveBoard({ name: trimmed });
-    if (record) {
-      await renameSharedBoardIfNeeded(trimmed);
-    }
-  };
+  const { renameBoard: handleRenameBoard } = useRenameBoard({
+    isCollaborating: props.isCollaborating,
+    isCollabEnabled: props.isCollabEnabled,
+  });
 
   const handleDeleteBoard = async () => {
     const confirmed = await appDialog.confirm({

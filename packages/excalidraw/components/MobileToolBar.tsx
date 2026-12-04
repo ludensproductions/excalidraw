@@ -364,7 +364,7 @@ export const MobileToolBar = ({
       <DropdownMenu open={isOtherShapesMenuOpen}>
         <DropdownMenu.Trigger
           className={clsx(
-            "App-toolbar__extra-tools-trigger App-toolbar__extra-tools-trigger--mobile",
+            "App-toolbar__extra-tools-trigger App-toolbar__extra-tools-trigger--mobile App-toolbar__extra-tools-trigger--hasOptions",
             {
               "App-toolbar__extra-tools-trigger--selected":
                 extraToolSelected || isOtherShapesMenuOpen,
@@ -374,7 +374,15 @@ export const MobileToolBar = ({
             setIsOtherShapesMenuOpen(!isOtherShapesMenuOpen);
             setAppState({ openMenu: null, openPopup: null });
           }}
-          title={t("toolBar.extraTools")}
+          title={t(
+            extraToolSelected
+              ? (`toolBar.${activeTool.type}` as
+                  | "toolBar.text"
+                  | "toolBar.frame"
+                  | "toolBar.embeddable"
+                  | "toolBar.laser")
+              : "toolBar.extraTools",
+          )}
           style={{
             width: WIDTH,
             height: WIDTH,

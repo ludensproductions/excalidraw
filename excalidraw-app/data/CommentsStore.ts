@@ -21,6 +21,8 @@ export interface BoardComment {
   userId: string;
   authorName: string;
   body: string;
+  /** board elements the comment points at (RD-601) */
+  elementIds: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -39,6 +41,7 @@ const rowToComment = (
   userId: row.owner_id as string,
   authorName: (row.author_name ?? "Usuario") as string,
   body: row.body as string,
+  elementIds: (row.element_ids ?? []) as string[],
   createdAt: new Date(row.created_at as string).getTime(),
   updatedAt: new Date(row.updated_at as string).getTime(),
 });
@@ -68,10 +71,29 @@ export const CommentsStore = {
     return (data ?? []).map((row) => rowToComment(row, target.kind));
   },
 
+  /** Comments by other people after `since` (RD-570 unread counter). */
+  async countNewSince(
+    target: CommentTarget,
+    since: number,
+    excludeUserId: string,
+  ): Promise<number> {
+    const { count, error } = await supabase
+      .from(getTableForTarget(target))
+      .select("id", { count: "exact", head: true })
+      .eq(getColumnForTarget(target), target.id)
+      .gt("created_at", new Date(since).toISOString())
+      .neq("owner_id", excludeUserId);
+    if (error) {
+      throwStoreError(error.message);
+    }
+    return count ?? 0;
+  },
+
   async add(params: {
     target: CommentTarget;
     body: string;
     authorName: string;
+    elementIds?: string[];
   }): Promise<BoardComment> {
     const {
       data: { user },
@@ -85,6 +107,7 @@ export const CommentsStore = {
       owner_id: user.id,
       author_name: params.authorName,
       body: params.body,
+      element_ids: params.elementIds ?? [],
     };
 
     const { data, error } = await supabase

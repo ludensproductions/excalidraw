@@ -1,4 +1,8 @@
-import { MAX_CUSTOM_COLORS_USED_IN_CANVAS } from "@excalidraw/common";
+import {
+  MAX_CUSTOM_COLORS_USED_IN_CANVAS,
+  THEME,
+  applyDarkModeFilter,
+} from "@excalidraw/common";
 
 import type { ExcalidrawElement } from "@excalidraw/element/types";
 
@@ -100,3 +104,69 @@ export type ColorPickerType =
   | "canvasBackground"
   | "elementBackground"
   | "elementStroke";
+
+// ---------------------------------------------------------------------------
+// favorite colors (RD-579): kept per browser, newest first
+// ---------------------------------------------------------------------------
+
+const FAVORITE_COLORS_KEY = "excalidraw-favorite-colors";
+export const MAX_FAVORITE_COLORS = 10;
+
+export const getFavoriteColors = (): string[] => {
+  try {
+    const stored = JSON.parse(
+      localStorage.getItem(FAVORITE_COLORS_KEY) || "[]",
+    );
+    return Array.isArray(stored)
+      ? stored
+          .filter((color): color is string => typeof color === "string")
+          .slice(0, MAX_FAVORITE_COLORS)
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+/** adds the color (dropping the oldest past the limit) or removes it */
+export const toggleFavoriteColor = (color: string): string[] => {
+  const current = getFavoriteColors();
+  const next = current.includes(color)
+    ? current.filter((favorite) => favorite !== color)
+    : [color, ...current].slice(0, MAX_FAVORITE_COLORS);
+  try {
+    localStorage.setItem(FAVORITE_COLORS_KEY, JSON.stringify(next));
+  } catch {
+    // storage full or blocked: the list just isn't kept
+  }
+  return next;
+};
+
+// ---------------------------------------------------------------------------
+// browser eye dropper (RD-578): picks from anywhere on screen, menus included
+// (Chromium desktop only)
+// ---------------------------------------------------------------------------
+
+export const isNativeEyeDropperSupported = () =>
+  typeof window !== "undefined" && "EyeDropper" in window;
+
+const toHex6 = (color: string) => color.toLowerCase().slice(0, 7);
+
+/** the dark theme shows the canvas through a filter, so a color picked from
+ *  the screen is the filtered one: map it back to the scene color it shows */
+export const resolveScreenColor = (
+  picked: string,
+  theme: string,
+  sceneColors: readonly string[],
+) => {
+  if (theme !== THEME.DARK) {
+    return picked;
+  }
+  const target = toHex6(picked);
+  return (
+    sceneColors.find(
+      (color) =>
+        color !== "transparent" &&
+        toHex6(applyDarkModeFilter(color)) === target,
+    ) ?? picked
+  );
+};

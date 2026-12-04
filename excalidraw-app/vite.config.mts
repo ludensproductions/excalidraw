@@ -13,12 +13,27 @@ export default defineConfig(({ mode }) => {
   const envVars = loadEnv(mode, `../`);
   const devProxyTarget =
     envVars.VITE_APP_DEV_PROXY_TARGET || "http://localhost:8000";
+  // `excalidraw-dev` service in docker-compose.yml: reachable from the host,
+  // no browser to open, and file changes on a Windows bind mount only reach
+  // the container by polling
+  const isDockerDev = process.env.EXCALIDRAW_DOCKER_DEV === "true";
   // https://vitejs.dev/config/
   return {
     server: {
       port: Number(envVars.VITE_APP_PORT || 3000),
+      host: isDockerDev || undefined,
       // open the browser
-      open: true,
+      open: !isDockerDev,
+      // one polling round over the bind mount takes seconds: a short interval
+      // keeps Vite's event loop busy and slows every request
+      watch: isDockerDev
+        ? {
+            usePolling: true,
+            interval: 1000,
+            binaryInterval: 3000,
+            ignored: ["**/build/**", "**/dev-dist/**"],
+          }
+        : undefined,
       proxy: {
         "/auth/v1": devProxyTarget,
         "/rest/v1": devProxyTarget,

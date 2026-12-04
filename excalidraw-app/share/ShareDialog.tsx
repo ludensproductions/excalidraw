@@ -2,6 +2,7 @@ import { trackEvent } from "@excalidraw/excalidraw/analytics";
 import { copyTextToSystemClipboard } from "@excalidraw/excalidraw/clipboard";
 import { Dialog } from "@excalidraw/excalidraw/components/Dialog";
 import { FilledButton } from "@excalidraw/excalidraw/components/FilledButton";
+import { RadioGroup } from "@excalidraw/excalidraw/components/RadioGroup";
 import { TextField } from "@excalidraw/excalidraw/components/TextField";
 import {
   LinkIcon,
@@ -12,6 +13,7 @@ import {
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
 import { getFrame } from "@excalidraw/common";
+import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 
 import { atom, useAtom, useAtomValue } from "../app-jotai";
@@ -27,6 +29,7 @@ import {
   getReadOnlyCollaborationLink,
 } from "../data";
 
+import { SharedBoardsStore } from "../data/SharedBoardsStore";
 import { dashboardState } from "../dashboardState";
 import { getErrorMessage } from "../errorMessages";
 
@@ -49,6 +52,209 @@ export type ShareDialogProps = {
   type: ShareDialogType;
 };
 
+type MemberAccess = "edit" | "view" | "none";
+
+type MemberRow = {
+  userId: string;
+  username: string;
+  access: MemberAccess;
+};
+
+/** Owner only: who's on the board and their access (RD-602). One selector
+ *  per person: Edición / Solo lectura / Sin acceso. Changes show at once
+ *  (reverted if saving fails) and reach the member through the room socket;
+ *  removed people stay listed so they can be let back in. */
+const SharedMembersList = ({
+  collabAPI,
+  roomId,
+  roomKey,
+}: {
+  collabAPI: CollabAPI;
+  roomId: string;
+  roomKey: string;
+}) => {
+  const { t } = useI18n();
+  const [boardId, setBoardId] = useState<string | null>(null);
+  const [rows, setRows] = useState<MemberRow[] | null>(null);
+  const [saving, setSaving] = useState<ReadonlySet<string>>(new Set());
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
+  // someone joined or left the room: reload so a person who joins while the
+  // dialog is open shows up (they're stored before their socket connects)
+  const peerCount = useUIAppState().collaborators.size;
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (savingRef.current.size) {
+        return; // don't undo an optimistic change that is still saving
+      }
+      const board = await SharedBoardsStore.getByRoom(roomId, roomKey);
+      if (!board || cancelled) {
+        return;
+      }
+      const removed = await SharedBoardsStore.getRemovedMembers(board.id);
+      if (cancelled) {
+        return;
+      }
+      setBoardId(board.id);
+      setRows([
+        ...board.members
+          .filter((member) => member.userId !== board.createdBy)
+          .map((member) => ({
+            userId: member.userId,
+            username: member.username,
+            access: (member.readOnly ? "view" : "edit") as MemberAccess,
+          })),
+        ...removed.map((member) => ({
+          userId: member.userId,
+          username: member.username || t("app.user"),
+          access: "none" as MemberAccess,
+        })),
+      ]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId, roomKey, t, peerCount]);
+
+  if (!boardId || !rows) {
+    return null;
+  }
+
+  const setAccess = (userId: string, access: MemberAccess) =>
+    setRows(
+      (current) =>
+        current &&
+        current.map((row) =>
+          row.userId === userId ? { ...row, access } : row,
+        ),
+    );
+
+  const markSaving = (userId: string, on: boolean) =>
+    setSaving((current) => {
+      const next = new Set(current);
+      if (on) {
+        next.add(userId);
+      } else {
+        next.delete(userId);
+      }
+      return next;
+    });
+
+  const saveAccess = async (
+    row: MemberRow,
+    from: MemberAccess,
+    to: MemberAccess,
+  ): Promise<boolean> => {
+    setAccess(row.userId, to);
+    markSaving(row.userId, true);
+    try {
+      if (to === "none") {
+        await SharedBoardsStore.removeMember(boardId, row.userId);
+      } else if (from === "none") {
+        await SharedBoardsStore.restoreMember(
+          boardId,
+          row.userId,
+          to === "view",
+        );
+      } else {
+        await SharedBoardsStore.setMemberReadOnly(
+          boardId,
+          row.userId,
+          to === "view",
+        );
+      }
+      collabAPI.notifyMembersChanged();
+      return true;
+    } catch (error) {
+      setAccess(row.userId, from);
+      await appDialog.error(t("app.userActionFailed"), getErrorMessage(error));
+      return false;
+    } finally {
+      markSaving(row.userId, false);
+    }
+  };
+
+  const changeAccess = async (row: MemberRow, to: MemberAccess) => {
+    const from = row.access;
+    if (to === from) {
+      return;
+    }
+    if (to !== "none") {
+      if ((await saveAccess(row, from, to)) && from === "none") {
+        void appDialog.toast({
+          title: t("shareDialog.memberRestored", { name: row.username }),
+        });
+      }
+      return;
+    }
+    const confirmed = await appDialog.confirm({
+      title: t("shareDialog.removeMemberTitle", { name: row.username }),
+      text: t("shareDialog.removeMemberText"),
+      confirmButtonText: t("shareDialog.noAccess"),
+      danger: true,
+    });
+    if (!confirmed || !(await saveAccess(row, from, "none"))) {
+      return;
+    }
+    const undo = await appDialog.toast({
+      title: t("shareDialog.memberRemoved", { name: row.username }),
+      actionText: t("buttons.undo"),
+    });
+    if (undo) {
+      await saveAccess({ ...row, access: "none" }, "none", from);
+    }
+  };
+
+  // people with access first; removed ones last, greyed out
+  const sortedRows = [
+    ...rows.filter((row) => row.access !== "none"),
+    ...rows.filter((row) => row.access === "none"),
+  ];
+
+  return (
+    <div className="ShareDialog__members">
+      <div className="ShareDialog__members__title">
+        {t("shareDialog.members")}
+      </div>
+      {sortedRows.length === 0 ? (
+        <p className="ShareDialog__members__empty">
+          {t("shareDialog.noMembersYet")}
+        </p>
+      ) : (
+        sortedRows.map((row) => (
+          <div
+            key={row.userId}
+            className={clsx("ShareDialog__members__row", {
+              "ShareDialog__members__row--removed": row.access === "none",
+            })}
+          >
+            <span className="ShareDialog__members__name" title={row.username}>
+              {row.username}
+            </span>
+            <select
+              className="ShareDialog__members__access"
+              aria-label={t("shareDialog.memberAccess", {
+                name: row.username,
+              })}
+              value={row.access}
+              disabled={saving.has(row.userId)}
+              onChange={(event) =>
+                void changeAccess(row, event.target.value as MemberAccess)
+              }
+            >
+              <option value="edit">{t("shareDialog.qrEditMode")}</option>
+              <option value="view">{t("shareDialog.qrViewOnlyMode")}</option>
+              <option value="none">{t("shareDialog.noAccess")}</option>
+            </select>
+          </div>
+        ))
+      )}
+    </div>
+  );
+};
+
 const ActiveRoomDialog = ({
   collabAPI,
   activeRoomLink,
@@ -67,9 +273,30 @@ const ActiveRoomDialog = ({
   );
 
   const linkData = getCollaborationLinkData(activeRoomLink);
-  const readOnlyLink = linkData
-    ? getReadOnlyCollaborationLink(linkData)
-    : activeRoomLink;
+  // RD-572: the view-only link has its own token (owner only)
+  const [viewToken, setViewToken] = useState<string | null>(null);
+  useEffect(() => {
+    const room = getCollaborationLinkData(activeRoomLink);
+    if (!isOwner || !room) {
+      return;
+    }
+    let cancelled = false;
+    SharedBoardsStore.getViewToken(room.roomId, room.roomKey)
+      .then((token) => {
+        if (!cancelled) {
+          setViewToken(token);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load the view-only link:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwner, activeRoomLink]);
+  const readOnlyLink = viewToken ? getReadOnlyCollaborationLink(viewToken) : "";
+  // RD-571: the QR holds the view-only link unless the owner picks edit
+  const [isQRCodeReadOnly, setIsQRCodeReadOnly] = useState(true);
 
   useEffect(() => {
     setDisplayUsername(collabAPI.getUsername());
@@ -171,7 +398,47 @@ const ActiveRoomDialog = ({
             value={readOnlyLink}
             onCopy={copyReadOnlyLink}
           />
-          <QRCode value={activeRoomLink} />
+          <div className="ShareDialog__active__qrMode">
+            <RadioGroup
+              name="qrMode"
+              value={isQRCodeReadOnly}
+              onChange={setIsQRCodeReadOnly}
+              choices={[
+                {
+                  value: true,
+                  label: t("shareDialog.qrViewOnlyMode"),
+                  ariaLabel: t("shareDialog.qrViewOnlyMode"),
+                },
+                {
+                  value: false,
+                  label: t("shareDialog.qrEditMode"),
+                  ariaLabel: t("shareDialog.qrEditMode"),
+                },
+              ]}
+            />
+          </div>
+          {(!isQRCodeReadOnly || readOnlyLink) && (
+            <QRCode value={isQRCodeReadOnly ? readOnlyLink : activeRoomLink} />
+          )}
+          <p
+            className={clsx("ShareDialog__active__qrCaption", {
+              "ShareDialog__active__qrCaption--edit": !isQRCodeReadOnly,
+            })}
+            role="status"
+          >
+            {t(
+              isQRCodeReadOnly
+                ? "shareDialog.qrViewOnlyCaption"
+                : "shareDialog.qrEditCaption",
+            )}
+          </p>
+          {linkData && (
+            <SharedMembersList
+              collabAPI={collabAPI}
+              roomId={linkData.roomId}
+              roomKey={linkData.roomKey}
+            />
+          )}
         </>
       )}
       <div className="ShareDialog__active__description">

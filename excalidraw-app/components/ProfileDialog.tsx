@@ -1,10 +1,17 @@
 import { t } from "@excalidraw/excalidraw/i18n";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faEye, faEyeSlash, faUser } from "@fortawesome/free-solid-svg-icons";
+import {
+  faCamera,
+  faEye,
+  faEyeSlash,
+  faUser,
+} from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useRef, useState } from "react";
 
 import {
   changePassword,
+  deleteAccount,
+  sendAccountDeletionCode,
   updateCurrentProfile,
   type AuthUser,
 } from "../auth/authStore";
@@ -17,6 +24,9 @@ import {
   validateUsername,
 } from "../auth/authValidation";
 import { AVATAR_TYPES, fileToAvatar } from "../auth/avatar";
+import { appDialog } from "../appDialog";
+import { destroyCollabRoomInFirebase } from "../data/firebase";
+import { SharedBoardsStore } from "../data/SharedBoardsStore";
 import { getErrorMessage } from "../errorMessages";
 
 import "../appDialog.scss";
@@ -46,11 +56,17 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   const [visibleField, setVisibleField] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // account deletion (RD-606): "idle" -> code emailed -> deleting
+  const [deletionStep, setDeletionStep] = useState<"idle" | "codeSent">("idle");
+  const [deletionCode, setDeletionCode] = useState("");
+  const [deletionError, setDeletionError] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) {
       dialog.showModal();
+      // showModal focuses the first button (the X); start on the name instead
+      dialog.querySelector<HTMLInputElement>("#profile-username")?.focus();
     }
   }, []);
 
@@ -141,6 +157,45 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
     }
   };
 
+  const requestDeletionCode = async () => {
+    setDeletionError(null);
+    setSaving(true);
+    try {
+      await sendAccountDeletionCode();
+      setDeletionStep("codeSent");
+    } catch (error) {
+      setDeletionError(getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmDeletion = async () => {
+    if (!deletionCode.trim()) {
+      setDeletionError(t("profile.deleteAccount.codeRequired"));
+      return;
+    }
+    setDeletionError(null);
+    setSaving(true);
+    try {
+      await deleteAccount(deletionCode, async (userId) => {
+        // the rooms' scene rows go with the account; their files are in
+        // storage, which only the storage API can remove
+        const owned = (await SharedBoardsStore.getAll()).filter(
+          (board) => board.createdBy === userId,
+        );
+        await Promise.all(
+          owned.map((board) => destroyCollabRoomInFirebase(board.roomId)),
+        );
+      });
+      onClose();
+      void appDialog.toast({ title: t("profile.deleteAccount.deleted") });
+    } catch (error) {
+      setDeletionError(getErrorMessage(error));
+      setSaving(false);
+    }
+  };
+
   const passwordField = (
     id: string,
     label: string,
@@ -203,19 +258,41 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
       }}
       onClose={onClose}
     >
+      {/* same X as the SweetAlert dialogs */}
+      <button
+        type="button"
+        className="app-swal__close profile-dialog__close"
+        aria-label={t("buttons.close")}
+        title={t("buttons.close")}
+        onClick={onClose}
+        disabled={saving}
+      >
+        ×
+      </button>
       <form onSubmit={handleSubmit} noValidate>
         <h2 id="profile-dialog-title" className="app-swal__title">
           {t("profile.title")}
         </h2>
 
         <div className="profile-dialog__photo">
-          <span className="profile-dialog__avatar">
+          {/* RD-566: the photo itself opens the file picker too */}
+          <button
+            type="button"
+            className="profile-dialog__avatar"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={saving}
+            title={t("profile.changePhoto")}
+            aria-label={t("profile.changePhoto")}
+          >
             {avatar ? (
               <img src={avatar} alt={t("profile.photo")} />
             ) : (
               <FontAwesomeIcon icon={faUser} />
             )}
-          </span>
+            <span className="profile-dialog__avatar-badge" aria-hidden="true">
+              <FontAwesomeIcon icon={faCamera} />
+            </span>
+          </button>
           <div className="profile-dialog__photo-actions">
             <button
               type="button"
@@ -346,6 +423,78 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
           </button>
         </div>
       </form>
+
+      <section
+        className="profile-dialog__danger"
+        aria-labelledby="profile-delete-title"
+      >
+        <h3 id="profile-delete-title" className="profile-dialog__danger-title">
+          {t("profile.deleteAccount.title")}
+        </h3>
+        <p className="profile-dialog__hint">
+          {t("profile.deleteAccount.consequences")}
+        </p>
+        {deletionStep === "idle" ? (
+          <button
+            type="button"
+            className="app-swal__button profile-dialog__danger-button"
+            onClick={() => void requestDeletionCode()}
+            disabled={saving}
+          >
+            {t("profile.deleteAccount.sendCode")}
+          </button>
+        ) : (
+          <>
+            <p className="profile-dialog__hint">
+              {t("profile.deleteAccount.codeSent", { email: user.email })}
+            </p>
+            <div className="profile-dialog__field">
+              <label htmlFor="profile-delete-code">
+                {t("profile.deleteAccount.code")}
+              </label>
+              <input
+                id="profile-delete-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={deletionCode}
+                onChange={(event) =>
+                  setDeletionCode(event.target.value.replace(/\D/g, ""))
+                }
+                maxLength={10}
+                disabled={saving}
+              />
+            </div>
+            <div className="app-swal__actions profile-dialog__actions">
+              <button
+                type="button"
+                className="app-swal__button"
+                onClick={() => {
+                  setDeletionStep("idle");
+                  setDeletionCode("");
+                  setDeletionError(null);
+                }}
+                disabled={saving}
+              >
+                {t("app.cancel")}
+              </button>
+              <button
+                type="button"
+                className="app-swal__button profile-dialog__danger-button"
+                onClick={() => void confirmDeletion()}
+                disabled={saving}
+              >
+                {t("profile.deleteAccount.confirm")}
+              </button>
+            </div>
+          </>
+        )}
+        {deletionError && (
+          <p className="profile-dialog__error" role="alert">
+            {deletionError}
+          </p>
+        )}
+      </section>
     </dialog>
   );
 };

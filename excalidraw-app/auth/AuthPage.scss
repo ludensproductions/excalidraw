@@ -119,6 +119,16 @@
         box-shadow: 0 0 0 3px rgba(105, 101, 219, 0.12);
         background: #fff;
       }
+
+      // RD-569: already-captured email on "verify"
+      &[readonly],
+      &[readonly]:focus {
+        color: #6b7280;
+        background: #f3f4f6;
+        border-color: #e5e7eb;
+        box-shadow: none;
+        cursor: default;
+      }
     }
   }
 
@@ -133,6 +143,21 @@
     @media (max-width: 531px) {
       display: block;
     }
+
+    &--visible {
+      display: block;
+    }
+  }
+
+  &__field-error {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: #dc2626;
+  }
+
+  &__field input[aria-invalid="true"] {
+    border-color: #dc2626;
   }
 
   &__error {
@@ -264,6 +289,27 @@
     color: #d1d5db;
   }
 
+  // language picker, left of the theme toggle (RD-595)
+  &__language {
+    position: absolute;
+    top: 1rem;
+    right: 3.5rem;
+    height: 2rem;
+    padding: 0 0.4rem;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 6px;
+    background: transparent;
+    color: #6b7280;
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+
+    &:hover {
+      border-color: #6965db;
+      color: #6965db;
+    }
+  }
+
   // Theme toggle
   &__theme-toggle {
     position: absolute;
@@ -338,11 +384,27 @@
         box-shadow: 0 0 0 3px rgba(105, 101, 219, 0.2);
         background: #2a2a40;
       }
+
+      &[readonly],
+      &[readonly]:focus {
+        color: #9ca3af;
+        background: #1c1c2b;
+        border-color: #2e2e4a;
+        box-shadow: none;
+      }
     }
   }
 
   .auth-page__hint {
     color: #9ca3af;
+  }
+
+  .auth-page__field-error {
+    color: #f87171;
+  }
+
+  .auth-page__field input[aria-invalid="true"] {
+    border-color: #f87171;
   }
 
   .auth-page__error {
@@ -367,6 +429,13 @@
 
   .auth-page__toggle-separator {
     color: #374151;
+  }
+
+  .auth-page__language {
+    border-color: #2e2e4a;
+    background: #1a1a2e;
+    color: #9ca3af;
+    color-scheme: dark;
   }
 
   .auth-page__theme-toggle {
