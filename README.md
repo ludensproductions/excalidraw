@@ -122,7 +122,12 @@ El botón **Discord** del inicio de sesión funciona una vez activado:
 | 5 | `supabase/migrations/0005_readonly_member.sql` | Columna `read_only` en miembros + actualiza la función RPC |
 | 6 | `supabase/migrations/0006_board_comments.sql` | Tabla `board_comments` + políticas |
 
-Las migraciones nuevas de `supabase/migrations/` también se aplican solas: el servicio `migrate` corre en cada `docker compose up -d`, ejecuta las que falten y las registra en `public.schema_migrations`. Si una falla, se revierte y el frontend no se actualiza (ver `docker compose logs migrate`). Para respaldar la base antes, usa `bash scripts/update-prod.sh`.
+Una base nueva ya nace con todas las migraciones (`9999-app.sql`). Las que se agreguen después a `supabase/migrations/` se aplican a mano, con la base levantada:
+
+- **Local:** `yarn db:migrate` (corre `scripts/migrate.sh` dentro del contenedor `db`; no hace falta reiniciar nada).
+- **Producción:** `bash scripts/update-prod.sh`, que respalda la base, aplica las migraciones y solo entonces reconstruye el frontend. Si una migración falla, se revierte y el script se detiene sin publicar el frontend.
+
+Cada migración aplicada queda registrada en `public.schema_migrations`, así que correrlo de nuevo no repite nada.
 
 > Las variables `VITE_APP_*` se hornean dentro del bundle en tiempo de **build**.  
 > Si cambias alguna después de construir, debes reconstruir: `docker compose up -d --build`.

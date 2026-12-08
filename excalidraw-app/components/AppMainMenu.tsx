@@ -165,13 +165,7 @@ export const AppMainMenu: React.FC<{
   return (
     <MainMenu>
       {permissions.home && (
-        <MainMenu.Item
-          icon={homeIcon}
-          onSelect={async () => {
-            await dashboardState.flushAutoSave();
-            dashboardState.getOnBack()?.();
-          }}
-        >
+        <MainMenu.Item icon={homeIcon} onSelect={() => dashboardState.goBack()}>
           {t("app.home")}
         </MainMenu.Item>
       )}

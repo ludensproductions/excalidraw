@@ -952,10 +952,10 @@ const ExcalidrawWrapper = () => {
     [setShareDialogState],
   );
 
-  const navigateBackToDashboard = useCallback(async () => {
-    await dashboardState.flushAutoSave();
-    dashboardState.getOnBack()?.();
-  }, []);
+  const navigateBackToDashboard = useCallback(
+    () => dashboardState.goBack(),
+    [],
+  );
 
   // ---------------------------------------------------------------------------
   // onExport — intercepts file save to wait for pending image loads

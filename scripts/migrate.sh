@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
 # Applies the supabase/migrations files that have not run yet. Runs inside the
-# `migrate` service of docker-compose.yml on every `docker compose up`.
+# `db` container, where docker-compose.yml mounts it with the migrations:
+#   local:  yarn db:migrate   (docker compose exec -T db bash /migrate.sh)
+#   prod:   bash scripts/update-prod.sh   (backup first, then this)
+# A new database already gets every migration from 9999-app.sql; this is only
+# needed when a migration file is added after the database was created.
 #
 # Each file runs in its own transaction and is recorded in
-# public.schema_migrations; if one fails, it is rolled back, the service exits
-# with an error and the frontend is not started.
+# public.schema_migrations; if one fails, it is rolled back and the script
+# exits with an error (update-prod.sh then stops before the frontend).
 set -euo pipefail
 
+# over TCP: a new database only accepts it once its init scripts are done
+export PGHOST="${PGHOST:-127.0.0.1}"
+export PGPORT="${PGPORT:-5432}"
+export PGUSER="${PGUSER:-postgres}"
+export PGPASSWORD="${PGPASSWORD:-${POSTGRES_PASSWORD:-}}"
+export PGDATABASE="${PGDATABASE:-${POSTGRES_DB:-postgres}}"
 MIGRATIONS_DIR="${MIGRATIONS_DIR:-/migrations}"
 
 psql_db() {
   psql -X -q -v ON_ERROR_STOP=1 "$@"
 }
 
-# a new database only accepts TCP once its init scripts are done; the db
-# healthcheck passes before that, because it uses the unix socket
 for attempt in $(seq 120); do
   if pg_isready -q; then
     break

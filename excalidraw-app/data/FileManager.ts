@@ -38,6 +38,14 @@ export class FileManager {
     FileVersion
   >();
 
+  /** files too big to upload: retrying on every scene change failed the same
+   *  way and reopened the error dialog as soon as it was closed, locking the
+   *  board (RD-639) */
+  private rejectedFiles = new Map<
+    ExcalidrawImageElement["fileId"],
+    FileVersion
+  >();
+
   private _getFiles;
   private _saveFiles;
   private _onFileStatusChange;
@@ -113,7 +121,8 @@ export class FileManager {
       if (
         fileData &&
         // NOTE if errored during save, won't retry due to this check
-        !this.isFileSavedOrBeingSaved(fileData)
+        !this.isFileSavedOrBeingSaved(fileData) &&
+        this.rejectedFiles.get(element.fileId) !== this.getFileVersion(fileData)
       ) {
         addedFiles.set(element.fileId, files[element.fileId]);
         this.savingFiles.set(element.fileId, this.getFileVersion(fileData));
@@ -138,6 +147,14 @@ export class FileManager {
         savedFiles,
         erroredFiles,
       };
+    } catch (error: any) {
+      if (error instanceof FileTooBigError) {
+        const fileData = addedFiles.get(error.fileId);
+        if (fileData) {
+          this.rejectedFiles.set(error.fileId, this.getFileVersion(fileData));
+        }
+      }
+      throw error;
     } finally {
       for (const [fileId] of addedFiles) {
         this.savingFiles.delete(fileId);
@@ -232,8 +249,30 @@ export class FileManager {
     this.savedFiles.clear();
     this.erroredFiles_fetch.clear();
     this.erroredFiles_save.clear();
+    this.rejectedFiles.clear();
   }
 }
+
+export class FileTooBigError extends Error {
+  constructor(public fileId: FileId, maxBytes: number) {
+    super(
+      t("errors.fileTooBig", {
+        maxSize: `${Math.trunc(maxBytes / 1024 / 1024)}MB`,
+      }),
+    );
+  }
+}
+
+/** bytes of the file a dataURL encodes (base64 payload, or text as-is) */
+export const getDataURLByteSize = (dataURL: string) => {
+  const comma = dataURL.indexOf(",");
+  const payload = dataURL.slice(comma + 1);
+  if (!dataURL.slice(0, comma).endsWith(";base64")) {
+    return payload.length;
+  }
+  const padding = payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0;
+  return Math.floor((payload.length * 3) / 4) - padding;
+};
 
 export const encodeFilesForUpload = async ({
   files,
@@ -250,6 +289,13 @@ export const encodeFilesForUpload = async ({
   }[] = [];
 
   for (const [id, fileData] of files) {
+    // RD-639: the limit is on the image itself, as the editor checks it on
+    // insertion. Measuring the base64 dataURL (~33% bigger) rejected 3-4 MB
+    // images the editor had already accepted.
+    if (getDataURLByteSize(fileData.dataURL) > maxBytes) {
+      throw new FileTooBigError(id, maxBytes);
+    }
+
     const buffer = new TextEncoder().encode(fileData.dataURL);
 
     const encodedFile = await compressData<BinaryFileMetadata>(buffer, {
@@ -261,14 +307,6 @@ export const encodeFilesForUpload = async ({
         lastRetrieved: Date.now(),
       },
     });
-
-    if (buffer.byteLength > maxBytes) {
-      throw new Error(
-        t("errors.fileTooBig", {
-          maxSize: `${Math.trunc(maxBytes / 1024 / 1024)}MB`,
-        }),
-      );
-    }
 
     processedFiles.push({
       id,

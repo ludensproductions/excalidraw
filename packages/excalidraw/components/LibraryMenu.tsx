@@ -87,8 +87,10 @@ const LibraryMenuContent = memo(
   }) => {
     const [libraryItemsData] = useAtom(libraryItemsAtom);
 
+    // RD-640: images etc. can't be added, so don't offer the "+" slot
     const pendingElements = useMemo(
       () =>
+        hasLibraryDisabledElements(selectedElements) ||
         isAlreadyInPersonalLibrary(
           selectedElements,
           libraryItemsData.libraryItems,
@@ -236,6 +238,11 @@ export const isAlreadyInPersonalLibrary = (
       getElementsSignature(item.elements) === signature,
   );
 };
+
+export const hasLibraryDisabledElements = (elements: LibraryItem["elements"]) =>
+  elements.some((element) =>
+    (LIBRARY_DISABLED_TYPES as ReadonlySet<string>).has(element.type),
+  );
 
 const getPendingElements = (
   elements: readonly NonDeletedExcalidrawElement[],

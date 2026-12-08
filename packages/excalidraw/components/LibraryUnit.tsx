@@ -2,10 +2,11 @@ import clsx from "clsx";
 import { memo, useRef, useState } from "react";
 
 import { useLibraryItemSvg } from "../hooks/useLibraryItemSvg";
+import { t } from "../i18n";
 
 import { useEditorInterface } from "./App";
 import { CheckboxItem } from "./CheckboxItem";
-import { PlusIcon } from "./icons";
+import { ArrowRightIcon, PlusIcon } from "./icons";
 
 import "./LibraryUnit.scss";
 
@@ -37,15 +38,26 @@ export const LibraryUnit = memo(
 
     const [isHovered, setIsHovered] = useState(false);
     const isMobile = useEditorInterface().formFactor === "phone";
-    const adder = isPending && (
+    // RD-641: two different hovers. The pending item (selection on canvas)
+    // shows the "+" to add it to the library; an item already in the library
+    // shows an "insert" badge to add it to the board.
+    const adder = isPending && (isHovered || isMobile) && (
       <div className="library-unit__adder">{PlusIcon}</div>
     );
+    const inserter = !isPending && id && elements && isHovered && !isMobile && (
+      <div className="library-unit__inserter">{ArrowRightIcon}</div>
+    );
+    const hoverLabel = isPending
+      ? t("labels.addToLibrary")
+      : elements
+      ? t("labels.addToBoard")
+      : undefined;
 
     return (
       <div
         className={clsx("library-unit", {
-          "library-unit__active": elements,
-          "library-unit--hover": elements && isHovered,
+          "library-unit__active": elements || isPending,
+          "library-unit--hover": (elements || isPending) && isHovered,
           "library-unit--selected": selected,
           "library-unit--skeleton": !svg,
         })}
@@ -57,6 +69,8 @@ export const LibraryUnit = memo(
             "library-unit__pulse": !!isPending,
           })}
           ref={ref}
+          title={hoverLabel}
+          aria-label={hoverLabel}
           draggable={!!elements}
           onClick={
             !!elements || !!isPending
@@ -79,6 +93,7 @@ export const LibraryUnit = memo(
           }}
         />
         {adder}
+        {inserter}
         {id && elements && (isHovered || isMobile || selected) && (
           <CheckboxItem
             checked={selected}

@@ -64,6 +64,7 @@
     "start": "yarn --cwd ./excalidraw-app start",
     "docker:up": "docker compose up -d --build",
     "dev:backend": "docker compose up -d",
+    "db:migrate": "docker compose exec -T db bash /migrate.sh",
     "dev:frontend": "yarn start",
     "dev": "yarn dev:backend",
     "docker:down": "docker compose down",

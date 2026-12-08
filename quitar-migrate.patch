@@ -1,0 +1,161 @@
+diff --git a/README.md b/README.md
+index de158db..8be0e70 100644
+--- a/README.md
++++ b/README.md
+@@ -122,7 +122,12 @@ El botón **Discord** del inicio de sesión funciona una vez activado:
+ | 5 | `supabase/migrations/0005_readonly_member.sql` | Columna `read_only` en miembros + actualiza la función RPC |
+ | 6 | `supabase/migrations/0006_board_comments.sql` | Tabla `board_comments` + políticas |
+ 
+-Las migraciones nuevas de `supabase/migrations/` también se aplican solas: el servicio `migrate` corre en cada `docker compose up -d`, ejecuta las que falten y las registra en `public.schema_migrations`. Si una falla, se revierte y el frontend no se actualiza (ver `docker compose logs migrate`). Para respaldar la base antes, usa `bash scripts/update-prod.sh`.
++Una base nueva ya nace con todas las migraciones (`9999-app.sql`). Las que se agreguen después a `supabase/migrations/` se aplican a mano, con la base levantada:
++
++- **Local:** `yarn db:migrate` (corre `scripts/migrate.sh` dentro del contenedor `db`; no hace falta reiniciar nada).
++- **Producción:** `bash scripts/update-prod.sh`, que respalda la base, aplica las migraciones y solo entonces reconstruye el frontend. Si una migración falla, se revierte y el script se detiene sin publicar el frontend.
++
++Cada migración aplicada queda registrada en `public.schema_migrations`, así que correrlo de nuevo no repite nada.
+ 
+ > Las variables `VITE_APP_*` se hornean dentro del bundle en tiempo de **build**.  
+ > Si cambias alguna después de construir, debes reconstruir: `docker compose up -d --build`.
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 327c16c..225f6a0 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -12,6 +12,9 @@ services:
+       - ./docker/volumes/db/excalidraw-db-entrypoint.sh:/excalidraw-db-entrypoint.sh:ro
+       - ./docker/volumes/db/99-load-excalidraw.sql:/docker-entrypoint-initdb.d/init-scripts/99-load-excalidraw.sql:ro
+       - ./docker/volumes/db/init:/excalidraw-init:ro
++      # app migrations, applied with `yarn db:migrate` / scripts/update-prod.sh
++      - ./scripts/migrate.sh:/migrate.sh:ro
++      - ./supabase/migrations:/migrations:ro
+       - db-data:/var/lib/postgresql/data
+       - db-config:/etc/postgresql-custom
+     healthcheck:
+@@ -40,32 +43,6 @@ services:
+         "log_min_messages=fatal",
+       ]
+ 
+-  # --- App migrations ---
+-  # One-shot: on every `docker compose up` applies the supabase/migrations files
+-  # that have not run yet and exits.
+-  migrate:
+-    image: ${POSTGRES_IMAGE:-supabase/postgres:15.8.1.085}
+-    restart: "no"
+-    depends_on:
+-      db:
+-        condition: service_healthy
+-      # GoTrue's own migrations lock the same tables and would deadlock
+-      auth:
+-        condition: service_healthy
+-    volumes:
+-      - ./scripts/migrate.sh:/migrate.sh:ro
+-      - ./supabase/migrations:/migrations:ro
+-    environment:
+-      PGHOST: ${POSTGRES_HOST:-db}
+-      PGPORT: ${POSTGRES_PORT:-5432}
+-      PGUSER: postgres
+-      PGPASSWORD: ${POSTGRES_PASSWORD}
+-      PGDATABASE: ${POSTGRES_DB:-postgres}
+-    entrypoint: ["bash", "/migrate.sh"]
+-    # the image's own healthcheck expects a running server
+-    healthcheck:
+-      disable: true
+-
+   # --- Supavisor (connection pooler) ---
+   supavisor:
+     image: ${SUPAVISOR_IMAGE:-supabase/supavisor:2.9.5}
+@@ -426,8 +403,6 @@ services:
+         condition: service_healthy
+       excalidraw-room:
+         condition: service_healthy
+-      migrate:
+-        condition: service_completed_successfully
+ 
+   # --- Excalidraw Frontend ---
+   excalidraw:
+@@ -458,9 +433,6 @@ services:
+         condition: service_healthy
+       excalidraw-room:
+         condition: service_healthy
+-      # never publish a frontend newer than its database
+-      migrate:
+-        condition: service_completed_successfully
+     healthcheck:
+       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1"]
+       interval: 30s
+diff --git a/package.json b/package.json
+index e7c6fe5..58d8e46 100644
+--- a/package.json
++++ b/package.json
+@@ -64,6 +64,7 @@
+     "start": "yarn --cwd ./excalidraw-app start",
+     "docker:up": "docker compose up -d --build",
+     "dev:backend": "docker compose up -d",
++    "db:migrate": "docker compose exec -T db bash /migrate.sh",
+     "dev:frontend": "yarn start",
+     "dev": "yarn dev:backend",
+     "docker:down": "docker compose down",
+diff --git a/scripts/migrate.sh b/scripts/migrate.sh
+index 28084e7..502dc72 100644
+--- a/scripts/migrate.sh
++++ b/scripts/migrate.sh
+@@ -1,20 +1,28 @@
+ #!/usr/bin/env bash
+ # Applies the supabase/migrations files that have not run yet. Runs inside the
+-# `migrate` service of docker-compose.yml on every `docker compose up`.
++# `db` container, where docker-compose.yml mounts it with the migrations:
++#   local:  yarn db:migrate   (docker compose exec -T db bash /migrate.sh)
++#   prod:   bash scripts/update-prod.sh   (backup first, then this)
++# A new database already gets every migration from 9999-app.sql; this is only
++# needed when a migration file is added after the database was created.
+ #
+ # Each file runs in its own transaction and is recorded in
+-# public.schema_migrations; if one fails, it is rolled back, the service exits
+-# with an error and the frontend is not started.
++# public.schema_migrations; if one fails, it is rolled back and the script
++# exits with an error (update-prod.sh then stops before the frontend).
+ set -euo pipefail
+ 
++# over TCP: a new database only accepts it once its init scripts are done
++export PGHOST="${PGHOST:-127.0.0.1}"
++export PGPORT="${PGPORT:-5432}"
++export PGUSER="${PGUSER:-postgres}"
++export PGPASSWORD="${PGPASSWORD:-${POSTGRES_PASSWORD:-}}"
++export PGDATABASE="${PGDATABASE:-${POSTGRES_DB:-postgres}}"
+ MIGRATIONS_DIR="${MIGRATIONS_DIR:-/migrations}"
+ 
+ psql_db() {
+   psql -X -q -v ON_ERROR_STOP=1 "$@"
+ }
+ 
+-# a new database only accepts TCP once its init scripts are done; the db
+-# healthcheck passes before that, because it uses the unix socket
+ for attempt in $(seq 120); do
+   if pg_isready -q; then
+     break
+diff --git a/scripts/update-prod.sh b/scripts/update-prod.sh
+index 7666ca5..d9f8e08 100644
+--- a/scripts/update-prod.sh
++++ b/scripts/update-prod.sh
+@@ -11,8 +11,8 @@
+ #                          (also gives that account the admin role)
+ #
+ # docker-entrypoint only runs 9999-app.sql when the database is created;
+-# migrations added later are applied by the `migrate` service (scripts/migrate.sh),
+-# which also runs on every `docker compose up`. This script adds the backup.
++# migrations added later are applied here (scripts/migrate.sh, inside the db
++# container), after the backup and before the frontend is rebuilt.
+ set -euo pipefail
+ 
+ cd "$(dirname "$0")/.."
+@@ -31,7 +31,10 @@ docker compose exec -T db pg_dump -U postgres -d "$DB_NAME" -Fc >"$backup"
+ echo "    $backup"
+ 
+ echo "==> 2/5 Migraciones"
+-docker compose run --rm -T --no-deps -e PGDATABASE="$DB_NAME" migrate
++# recreates db only when its config changed (e.g. the migrate.sh mount) and
++# drops the old one-shot `migrate` container
++docker compose up -d --wait --remove-orphans db
++docker compose exec -T -e PGDATABASE="$DB_NAME" db bash /migrate.sh
+ 
+ if [[ -n "${ADMIN_EMAIL:-}" ]]; then
+   echo "    rol admin para $ADMIN_EMAIL"

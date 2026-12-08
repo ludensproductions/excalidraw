@@ -11731,6 +11731,18 @@ class App extends React.Component<AppProps, AppState> {
 
     if (fileItems.length > 0) {
       const { file, fileHandle } = fileItems[0];
+      // RD-638: a dropped PDF etc. was reported as "only .excalidraw is
+      // allowed" although images are accepted too
+      if (file?.name && !/\.excalidraw(lib)?$/i.test(file.name)) {
+        this.setState({
+          errorMessage: t("alerts.dropFileNotSupported", {
+            maxImage: Math.trunc(
+              this.props.imageOptions.maxFileSizeBytes / 1024 / 1024,
+            ),
+          }),
+        });
+        return;
+      }
       if (file) {
         // Attempt to parse an excalidraw/excalidrawlib file
         await this.loadFileToCanvas(file, fileHandle);
