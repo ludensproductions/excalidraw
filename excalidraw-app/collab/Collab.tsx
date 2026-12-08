@@ -95,6 +95,7 @@ import {
 } from "../data/localStorage";
 import { resetBrowserStateVersions } from "../data/tabSync";
 import { SharedBoardsStore } from "../data/SharedBoardsStore";
+import { CommentsStore } from "../data/CommentsStore";
 import { getCurrentUser } from "../auth/authStore";
 import { MemberAvatarsStore } from "../data/MemberAvatarsStore";
 import { DrawingsStore } from "../data/DrawingsStore";
@@ -1155,7 +1156,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         }
       }
     } else {
-      await SharedBoardsStore.joinOrCreate({
+      const isPublished = await SharedBoardsStore.joinOrCreate({
         roomId,
         roomKey,
         name: activeBoard?.name || t("app.sharedBoardName"),
@@ -1165,6 +1166,21 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         return false;
       });
       if (activeBoard?.id) {
+        // the board's comments move along with it into the room (RD-646)
+        if (isPublished) {
+          await SharedBoardsStore.getByRoom(roomId, roomKey)
+            .then(
+              (sharedBoard) =>
+                sharedBoard &&
+                CommentsStore.copyBoardToShared(
+                  activeBoard.id!,
+                  sharedBoard.id,
+                ),
+            )
+            .catch((error) => {
+              console.error("Failed to copy board comments:", error);
+            });
+        }
         DrawingsStore.setCollabLink(
           activeBoard.id,
           getCollaborationLink({ roomId, roomKey }),

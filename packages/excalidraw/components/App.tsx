@@ -4170,6 +4170,7 @@ class App extends React.Component<AppProps, AppState> {
 
       if (elements) {
         this.scene.replaceAllElements(elements);
+        this.deselectLockedElements();
       }
 
       if (collaborators) {
@@ -4177,6 +4178,43 @@ class App extends React.Component<AppProps, AppState> {
       }
     },
   );
+
+  /**
+   * A collaborator can lock an element we have selected. Keeping it selected
+   * would still let us delete or edit it (RD-647), so drop it from the
+   * selection, as locking it ourselves does.
+   */
+  private deselectLockedElements = () => {
+    this.setState((prevState) => {
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const selectedIds = Object.keys(prevState.selectedElementIds);
+      if (!selectedIds.some((id) => elementsMap.get(id)?.locked)) {
+        return null;
+      }
+      const nextSelectedElementIds: Record<ExcalidrawElement["id"], true> = {};
+      for (const id of selectedIds) {
+        if (!elementsMap.get(id)?.locked) {
+          nextSelectedElementIds[id] = true;
+        }
+      }
+      return {
+        ...selectGroupsForSelectedElements(
+          {
+            editingGroupId: prevState.editingGroupId,
+            selectedElementIds: nextSelectedElementIds,
+          },
+          this.scene.getNonDeletedElements(),
+          prevState,
+          this,
+        ),
+        selectedLinearElement: elementsMap.get(
+          prevState.selectedLinearElement?.elementId ?? "",
+        )?.locked
+          ? null
+          : prevState.selectedLinearElement,
+      };
+    });
+  };
 
   public applyDeltas = (
     deltas: StoreDelta[],
