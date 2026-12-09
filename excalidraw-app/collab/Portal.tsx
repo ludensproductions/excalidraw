@@ -112,6 +112,15 @@ class Portal {
     await this._broadcastSocketData(data as SocketUpdateData);
   };
 
+  // someone added, edited or deleted a comment (RD-570): the others reload
+  // the comments right away instead of waiting for the next poll
+  broadcastCommentsChanged = async () => {
+    const data: SocketUpdateDataSource["COMMENTS_CHANGED"] = {
+      type: WS_SUBTYPES.COMMENTS_CHANGED,
+    };
+    await this._broadcastSocketData(data as SocketUpdateData);
+  };
+
   broadcastCollaborationClosed = async () => {
     const data: SocketUpdateDataSource["COLLABORATION_CLOSED"] = {
       type: WS_SUBTYPES.COLLABORATION_CLOSED,

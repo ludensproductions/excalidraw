@@ -125,7 +125,6 @@
 
   .library-unit__adder {
     transform: scale(1);
-    animation: library-unit__adder-animation 1s ease-in infinite;
 
     position: absolute;
     width: 1.5rem;
@@ -146,27 +145,40 @@
     }
   }
 
+  // RD-641: "add to board" badge, distinct from the filled "+" of the
+  // pending item (add to library): outlined and in a corner.
+  .library-unit__inserter {
+    position: absolute;
+    left: 0.125rem;
+    bottom: 0.125rem;
+    width: 1.25rem;
+    height: 1.25rem;
+    box-sizing: border-box;
+    border-radius: var(--border-radius-md);
+    border: 1px solid var(--color-primary);
+    background-color: var(--island-bg-color);
+    color: var(--color-primary);
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    pointer-events: none;
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+      // points left, towards the board
+      transform: scaleX(-1);
+    }
+  }
+
   .library-unit:active .library-unit__adder {
-    animation: none;
     transform: scale(0.8);
   }
 
   .library-unit__active {
     cursor: pointer;
-  }
-
-  @keyframes library-unit__adder-animation {
-    0% {
-      transform: scale(0.85);
-    }
-
-    50% {
-      transform: scale(1);
-    }
-
-    100% {
-      transform: scale(0.85);
-    }
   }
 
   @keyframes library-unit__skeleton-opacity-animation {

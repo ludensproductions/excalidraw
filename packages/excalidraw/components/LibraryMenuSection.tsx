@@ -2,6 +2,7 @@ import React, { memo, useEffect, useState } from "react";
 
 import type { ExcalidrawElement, NonDeleted } from "@excalidraw/element/types";
 
+import { getLibraryItemDisplayName } from "../data/libraryItemNames";
 import { useTransition } from "../hooks/useTransition";
 
 import { EmptyLibraryUnit, LibraryUnit } from "./LibraryUnit";
@@ -63,6 +64,11 @@ export const LibraryMenuSection = memo(
           return i < index ? (
             <LibraryUnit
               elements={item?.elements}
+              name={
+                item?.id && item.elements
+                  ? getLibraryItemDisplayName(item as LibraryItem)
+                  : undefined
+              }
               isPending={!item?.id && !!item?.elements}
               onClick={onClick}
               svgCache={svgCache}

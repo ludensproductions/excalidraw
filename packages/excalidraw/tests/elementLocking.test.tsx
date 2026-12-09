@@ -6,7 +6,7 @@ import { Excalidraw } from "../index";
 
 import { API } from "../tests/helpers/api";
 import { Keyboard, Pointer, UI } from "../tests/helpers/ui";
-import { render, unmountComponent } from "../tests/test-utils";
+import { act, render, unmountComponent } from "../tests/test-utils";
 
 import { getTextEditor } from "./queries/dom";
 
@@ -386,5 +386,35 @@ describe("element locking", () => {
     expect(h.state.editingTextElement?.id).not.toBe(text.id);
     expect(h.elements.length).toBe(3);
     expect(h.state.editingTextElement?.id).toBe(h.elements[2].id);
+  });
+});
+
+describe("element locked by a collaborator (RD-647)", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+    API.setElements([]);
+  });
+
+  it("is deselected and can't be deleted", () => {
+    const rectangle = API.createElement({ type: "rectangle", width: 100 });
+    const other = API.createElement({ type: "rectangle", x: 200, width: 50 });
+    API.setElements([rectangle, other]);
+    API.setSelectedElements([rectangle, other]);
+
+    // the collaborator's update arrives with the element locked
+    act(() => {
+      h.app.updateScene({
+        elements: [{ ...rectangle, locked: true, version: 2 }, other],
+      });
+    });
+
+    expect(API.getSelectedElements().map((el) => el.id)).toEqual([other.id]);
+
+    Keyboard.keyPress(KEYS.DELETE);
+
+    expect(h.elements.find((el) => el.id === rectangle.id)?.isDeleted).toBe(
+      false,
+    );
+    expect(h.elements.find((el) => el.id === other.id)?.isDeleted).toBe(true);
   });
 });

@@ -1,0 +1,105 @@
+diff --git a/packages/excalidraw/components/LibraryUnit.scss b/packages/excalidraw/components/LibraryUnit.scss
+index 286a00fc5..41bb69edf 100644
+--- a/packages/excalidraw/components/LibraryUnit.scss
++++ b/packages/excalidraw/components/LibraryUnit.scss
+@@ -125,7 +125,6 @@
+ 
+   .library-unit__adder {
+     transform: scale(1);
+-    animation: library-unit__adder-animation 1s ease-in infinite;
+ 
+     position: absolute;
+     width: 1.5rem;
+@@ -147,7 +146,6 @@
+   }
+ 
+   .library-unit:active .library-unit__adder {
+-    animation: none;
+     transform: scale(0.8);
+   }
+ 
+@@ -155,20 +153,6 @@
+     cursor: pointer;
+   }
+ 
+-  @keyframes library-unit__adder-animation {
+-    0% {
+-      transform: scale(0.85);
+-    }
+-
+-    50% {
+-      transform: scale(1);
+-    }
+-
+-    100% {
+-      transform: scale(0.85);
+-    }
+-  }
+-
+   @keyframes library-unit__skeleton-opacity-animation {
+     0% {
+       opacity: 0;
+diff --git a/packages/excalidraw/components/LibraryUnit.tsx b/packages/excalidraw/components/LibraryUnit.tsx
+index 7d6a59952..b2df09217 100644
+--- a/packages/excalidraw/components/LibraryUnit.tsx
++++ b/packages/excalidraw/components/LibraryUnit.tsx
+@@ -37,15 +37,16 @@ export const LibraryUnit = memo(
+ 
+     const [isHovered, setIsHovered] = useState(false);
+     const isMobile = useEditorInterface().formFactor === "phone";
+-    const adder = isPending && (
++    // RD-641: the "+" shows on hover instead of blinking all the time
++    const adder = isPending && (isHovered || isMobile) && (
+       <div className="library-unit__adder">{PlusIcon}</div>
+     );
+ 
+     return (
+       <div
+         className={clsx("library-unit", {
+-          "library-unit__active": elements,
+-          "library-unit--hover": elements && isHovered,
++          "library-unit__active": elements || isPending,
++          "library-unit--hover": (elements || isPending) && isHovered,
+           "library-unit--selected": selected,
+           "library-unit--skeleton": !svg,
+         })}
+diff --git a/packages/excalidraw/locales/en.json b/packages/excalidraw/locales/en.json
+index fa74c2c8a..979a05a5a 100644
+--- a/packages/excalidraw/locales/en.json
++++ b/packages/excalidraw/locales/en.json
+@@ -276,6 +276,7 @@
+     "confirmAddLibrary": "This will add {{numShapes}} shape(s) to your library. Are you sure?",
+     "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
+     "sceneFileNotSupported": "This file type isn't supported. Only .excalidraw files up to {{max}} MB are allowed, like the ones created with \"Save to disk\".",
++    "dropFileNotSupported": "This file type can't be added to the board. Only images (PNG, JPG, GIF, WebP, SVG, BMP, ICO or AVIF) up to {{maxImage}} MB and .excalidraw or .excalidrawlib files are allowed.",
+     "sceneFileTooBig": "The board is {{size}} MB and the maximum allowed is {{max}} MB. If it has very large images, remove or shrink them and save it to disk again.",
+     "cannotRestoreFromImage": "This image doesn't contain a board, so it can't be opened. To add it to your drawing, use the Image tool (4 MB max).",
+     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
+@@ -834,6 +835,7 @@
+     "savingBoard": "Saving board…",
+     "deletingBoard": "Deleting board…",
+     "openingBoard": "Opening board…",
++    "redirecting": "Redirecting…",
+     "collaborationClosedTitle": "Collaboration closed",
+     "collaborationClosedText": "This collaboration no longer exists or was already closed by the owner.",
+     "collaborationUnreachableTitle": "Could not open the shared board",
+diff --git a/packages/excalidraw/locales/es-ES.json b/packages/excalidraw/locales/es-ES.json
+index 0f7017bc2..c3e71eb15 100644
+--- a/packages/excalidraw/locales/es-ES.json
++++ b/packages/excalidraw/locales/es-ES.json
+@@ -276,6 +276,7 @@
+     "confirmAddLibrary": "Esto añadirá {{numShapes}} forma(s) a tu biblioteca. ¿Estás seguro?",
+     "imageDoesNotContainScene": "Esta imagen no parece contener datos de tablero. ¿Ha habilitado la inserción del tablero durante la exportación?",
+     "sceneFileNotSupported": "Este tipo de archivo no es compatible. Solo se admiten archivos .excalidraw de hasta {{max}} MB, como los que se generan con «Guardar en el disco».",
++    "dropFileNotSupported": "Este tipo de archivo no se puede agregar al tablero. Solo se admiten imágenes (PNG, JPG, GIF, WebP, SVG, BMP, ICO o AVIF) de hasta {{maxImage}} MB y archivos .excalidraw o .excalidrawlib.",
+     "sceneFileTooBig": "El tablero pesa {{size}} MB y el máximo permitido es de {{max}} MB. Si tiene imágenes muy pesadas, quítalas o redúcelas y vuelve a guardarlo en el disco.",
+     "cannotRestoreFromImage": "Esta imagen no contiene un tablero, así que no se puede abrir. Para agregarla a tu dibujo, usa la herramienta Imagen (máximo 4 MB).",
+     "invalidSceneUrl": "No se ha podido importar el tablero desde la URL proporcionada. Está mal formada, o no contiene datos de Excalidraw JSON válidos.",
+@@ -834,6 +835,7 @@
+     "savingBoard": "Guardando tablero…",
+     "deletingBoard": "Eliminando tablero…",
+     "openingBoard": "Abriendo tablero…",
++    "redirecting": "Redirigiendo…",
+     "collaborationClosedTitle": "Colaboración cerrada",
+     "collaborationClosedText": "Esta colaboración ya no existe o ya fue cerrada por el propietario.",
+     "collaborationUnreachableTitle": "No se pudo abrir el tablero compartido",

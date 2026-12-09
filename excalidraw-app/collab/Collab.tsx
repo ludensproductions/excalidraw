@@ -95,6 +95,7 @@ import {
 } from "../data/localStorage";
 import { resetBrowserStateVersions } from "../data/tabSync";
 import { SharedBoardsStore } from "../data/SharedBoardsStore";
+import { CommentsStore } from "../data/CommentsStore";
 import { getCurrentUser } from "../auth/authStore";
 import { MemberAvatarsStore } from "../data/MemberAvatarsStore";
 import { DrawingsStore } from "../data/DrawingsStore";
@@ -154,6 +155,8 @@ interface CollabState {
 }
 
 export const activeRoomLinkAtom = atom<string | null>(null);
+/** last time another member said the comments changed (RD-570) */
+export const commentsChangedAtAtom = atom(0);
 
 type CollabInstance = InstanceType<typeof Collab>;
 
@@ -179,6 +182,7 @@ export interface CollabAPI {
   setUsername: CollabInstance["setUsername"];
   setBoardUsername: CollabInstance["setBoardUsername"];
   notifyMembersChanged: CollabInstance["notifyMembersChanged"];
+  notifyCommentsChanged: CollabInstance["notifyCommentsChanged"];
   getUsername: CollabInstance["getUsername"];
   getActiveRoomLink: CollabInstance["getActiveRoomLink"];
   setCollabError: CollabInstance["setErrorDialog"];
@@ -310,6 +314,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       setUsername: this.setUsername,
       setBoardUsername: this.setBoardUsername,
       notifyMembersChanged: this.notifyMembersChanged,
+      notifyCommentsChanged: this.notifyCommentsChanged,
       getUsername: this.getUsername,
       getActiveRoomLink: this.getActiveRoomLink,
       setCollabError: this.setErrorDialog,
@@ -548,12 +553,29 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       return !this.isHandlingClosedCollaboration;
     };
 
+    // closing the shared board deletes its comments: keep them in the board
+    // that stays (RD-588)
+    const keepCommentsIn = async (boardId: string | null | undefined) => {
+      if (!boardId || !roomId || !roomKey || discardBoard || !saveDraft) {
+        return;
+      }
+      try {
+        const sharedBoard = await SharedBoardsStore.getByRoom(roomId, roomKey);
+        if (sharedBoard) {
+          await CommentsStore.copySharedToBoard(sharedBoard.id, boardId);
+        }
+      } catch (error) {
+        console.error("Failed to keep the comments of the session:", error);
+      }
+    };
+
     const closeSharedBoardBeforeStop = async (): Promise<boolean> => {
       if (!wasOwnerSession || !roomId || !roomKey || didCloseSharedBoard) {
         return true;
       }
 
       try {
+        await keepCommentsIn(activeBoard?.id);
         await SharedBoardsStore.closeByRoom(roomId, roomKey);
         removeOwnedRoom(roomId);
         didCloseSharedBoard = true;
@@ -651,9 +673,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     if (didStop && roomId && roomKey) {
       try {
         if (wasOwnerSession && !didCloseSharedBoard) {
+          await keepCommentsIn(draftRecordId ?? activeBoard?.id);
           await SharedBoardsStore.closeByRoom(roomId, roomKey);
           removeOwnedRoom(roomId);
         } else if (!wasOwnerSession) {
+          // a guest's own copy keeps the comments too
+          await keepCommentsIn(draftRecordId);
           await SharedBoardsStore.leaveByRoom(roomId, roomKey);
           removeOwnedRoom(roomId);
         }
@@ -774,6 +799,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   notifyMembersChanged = () => {
     if (this.portal.socket) {
       void this.portal.broadcastMembersChanged();
+    }
+  };
+
+  notifyCommentsChanged = () => {
+    if (this.portal.socket) {
+      void this.portal.broadcastCommentsChanged();
     }
   };
 
@@ -1155,7 +1186,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         }
       }
     } else {
-      await SharedBoardsStore.joinOrCreate({
+      const isPublished = await SharedBoardsStore.joinOrCreate({
         roomId,
         roomKey,
         name: activeBoard?.name || t("app.sharedBoardName"),
@@ -1165,6 +1196,21 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         return false;
       });
       if (activeBoard?.id) {
+        // the board's comments move along with it into the room (RD-646)
+        if (isPublished) {
+          await SharedBoardsStore.getByRoom(roomId, roomKey)
+            .then(
+              (sharedBoard) =>
+                sharedBoard &&
+                CommentsStore.copyBoardToShared(
+                  activeBoard.id!,
+                  sharedBoard.id,
+                ),
+            )
+            .catch((error) => {
+              console.error("Failed to copy board comments:", error);
+            });
+        }
         DrawingsStore.setCollabLink(
           activeBoard.id,
           getCollaborationLink({ roomId, roomKey }),
@@ -1278,6 +1324,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             break;
           case WS_SUBTYPES.COLLABORATION_CLOSED:
             await this.handleClosedCollaboration();
+            break;
+          case WS_SUBTYPES.COMMENTS_CHANGED:
+            // only a hint: the comments are read again from the backend
+            appJotaiStore.set(commentsChangedAtAtom, Date.now());
             break;
           case WS_SUBTYPES.MEMBERS_CHANGED:
             // only a hint: the access is read again from the backend

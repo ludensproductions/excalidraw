@@ -11,8 +11,8 @@
 #                          (also gives that account the admin role)
 #
 # docker-entrypoint only runs 9999-app.sql when the database is created;
-# migrations added later are applied by the `migrate` service (scripts/migrate.sh),
-# which also runs on every `docker compose up`. This script adds the backup.
+# migrations added later are applied here (scripts/migrate.sh, inside the db
+# container), after the backup and before the frontend is rebuilt.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -31,7 +31,10 @@ docker compose exec -T db pg_dump -U postgres -d "$DB_NAME" -Fc >"$backup"
 echo "    $backup"
 
 echo "==> 2/5 Migraciones"
-docker compose run --rm -T --no-deps -e PGDATABASE="$DB_NAME" migrate
+# recreates db only when its config changed (e.g. the migrate.sh mount) and
+# drops the old one-shot `migrate` container
+docker compose up -d --wait --remove-orphans db
+docker compose exec -T -e PGDATABASE="$DB_NAME" db bash /migrate.sh
 
 if [[ -n "${ADMIN_EMAIL:-}" ]]; then
   echo "    rol admin para $ADMIN_EMAIL"

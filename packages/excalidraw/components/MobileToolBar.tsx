@@ -6,6 +6,7 @@ import { KEYS, capitalizeString } from "@excalidraw/common";
 import { trackEvent } from "../analytics";
 
 import { t } from "../i18n";
+import { formatMB } from "../errors";
 
 import { isHandToolActive } from "../appState";
 
@@ -338,7 +339,10 @@ export const MobileToolBar = ({
           icon={ImageIcon}
           checked={activeTool.type === "image"}
           name="editor-current-shape"
-          title={`${capitalizeString(t("toolBar.image"))}`}
+          title={`${capitalizeString(t("toolBar.image"))} (${t(
+            "toolBar.imageMaxSize",
+            { maxSize: formatMB(app.props.imageOptions.maxFileSizeBytes) },
+          )})`}
           aria-label={capitalizeString(t("toolBar.image"))}
           data-testid="toolbar-image"
           onChange={() => handleToolChange("image")}

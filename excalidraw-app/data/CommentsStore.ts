@@ -121,6 +121,63 @@ export const CommentsStore = {
     return rowToComment(data, params.target.kind);
   },
 
+  /**
+   * Copies a personal board's comments into the shared board created from it,
+   * keeping author and dates, so starting a collaboration doesn't hide them
+   * (RD-646). The personal board keeps its own copy.
+   */
+  async copyBoardToShared(
+    boardId: string,
+    sharedBoardId: string,
+  ): Promise<void> {
+    const { data, error } = await supabase
+      .from("board_comments")
+      .select("*")
+      .eq("board_id", boardId)
+      .order("created_at", { ascending: true });
+    if (error) {
+      throwStoreError(error.message);
+    }
+    if (!data?.length) {
+      return;
+    }
+
+    const { error: insertError } = await supabase
+      .from("shared_board_comments")
+      .insert(
+        data.map((row) => ({
+          shared_board_id: sharedBoardId,
+          owner_id: row.owner_id,
+          author_name: row.author_name,
+          body: row.body,
+          element_ids: row.element_ids ?? [],
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+        })),
+      );
+    if (insertError) {
+      throwStoreError(insertError.message);
+    }
+  },
+
+  /**
+   * Copies the shared board's comments into the board the caller keeps, with
+   * their authors, before the shared board (and its comments) is closed
+   * (RD-588). Comments already there aren't copied twice.
+   */
+  async copySharedToBoard(
+    sharedBoardId: string,
+    boardId: string,
+  ): Promise<void> {
+    const { error } = await supabase.rpc(
+      "copy_shared_board_comments_to_board",
+      { p_shared_board_id: sharedBoardId, p_board_id: boardId },
+    );
+    if (error) {
+      throwStoreError(error.message);
+    }
+  },
+
   async update(
     target: CommentTarget,
     id: string,

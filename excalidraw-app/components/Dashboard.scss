@@ -363,6 +363,17 @@
       display: none;
     }
 
+    // logo and avatar take the same room on each side, so the tab icons sit
+    // in the middle of the bar; the search box is centered too (RD-594)
+    &__logo {
+      flex: 1 1 0;
+    }
+
+    &__search {
+      margin-left: auto;
+      margin-right: auto;
+    }
+
     &__tab-label {
       display: none;
     }

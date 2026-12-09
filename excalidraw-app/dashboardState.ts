@@ -1,3 +1,7 @@
+import { t } from "@excalidraw/excalidraw/i18n";
+
+import { appDialog } from "./appDialog";
+
 import type { DrawingRecord } from "./data/DrawingsStore";
 
 let _onBack: (() => void) | null = null;
@@ -27,6 +31,17 @@ export const dashboardState = {
         // best effort
       }
     }
+  },
+  /** back to the dashboard once the board is saved; the save can take a few
+   *  seconds, so a spinner shows the click did something (RD-642) */
+  async goBack(): Promise<void> {
+    if (!_onBack) {
+      return;
+    }
+    await appDialog.withLoading(t("app.redirecting"), () =>
+      this.flushAutoSave(),
+    );
+    _onBack?.();
   },
   setAutoSaveSuppressed(suppressed: boolean): void {
     _autoSaveSuppressed = suppressed;

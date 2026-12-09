@@ -12,6 +12,9 @@ services:
       - ./docker/volumes/db/excalidraw-db-entrypoint.sh:/excalidraw-db-entrypoint.sh:ro
       - ./docker/volumes/db/99-load-excalidraw.sql:/docker-entrypoint-initdb.d/init-scripts/99-load-excalidraw.sql:ro
       - ./docker/volumes/db/init:/excalidraw-init:ro
+      # app migrations, applied with `yarn db:migrate` / scripts/update-prod.sh
+      - ./scripts/migrate.sh:/migrate.sh:ro
+      - ./supabase/migrations:/migrations:ro
       - db-data:/var/lib/postgresql/data
       - db-config:/etc/postgresql-custom
     healthcheck:
@@ -39,32 +42,6 @@ services:
         "-c",
         "log_min_messages=fatal",
       ]
-
-  # --- App migrations ---
-  # One-shot: on every `docker compose up` applies the supabase/migrations files
-  # that have not run yet and exits.
-  migrate:
-    image: ${POSTGRES_IMAGE:-supabase/postgres:15.8.1.085}
-    restart: "no"
-    depends_on:
-      db:
-        condition: service_healthy
-      # GoTrue's own migrations lock the same tables and would deadlock
-      auth:
-        condition: service_healthy
-    volumes:
-      - ./scripts/migrate.sh:/migrate.sh:ro
-      - ./supabase/migrations:/migrations:ro
-    environment:
-      PGHOST: ${POSTGRES_HOST:-db}
-      PGPORT: ${POSTGRES_PORT:-5432}
-      PGUSER: postgres
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB:-postgres}
-    entrypoint: ["bash", "/migrate.sh"]
-    # the image's own healthcheck expects a running server
-    healthcheck:
-      disable: true
 
   # --- Supavisor (connection pooler) ---
   supavisor:
@@ -426,8 +403,6 @@ services:
         condition: service_healthy
       excalidraw-room:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
 
   # --- Excalidraw Frontend ---
   excalidraw:
@@ -458,9 +433,6 @@ services:
         condition: service_healthy
       excalidraw-room:
         condition: service_healthy
-      # never publish a frontend newer than its database
-      migrate:
-        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1"]
       interval: 30s

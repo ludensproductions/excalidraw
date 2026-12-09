@@ -15,10 +15,16 @@ import { getLanguage } from "@excalidraw/excalidraw/i18n";
 import { activeBoardAtom, useAtomValue } from "../app-jotai";
 import { appDialog } from "../appDialog";
 import { getCurrentUser } from "../auth/authStore";
-import { activeRoomLinkAtom, collabAPIAtom } from "../collab/Collab";
+import {
+  activeRoomLinkAtom,
+  collabAPIAtom,
+  commentsChangedAtAtom,
+} from "../collab/Collab";
 import { CommentsStore } from "../data/CommentsStore";
+import { countReferencedElements } from "../data/commentReferences";
 import { SharedBoardsStore } from "../data/SharedBoardsStore";
 import { getCollaborationLinkData } from "../data";
+import { markCommentsSeen } from "../hooks/useUnreadComments";
 
 import "./CommentsPanel.scss";
 
@@ -83,6 +89,7 @@ export const CommentsPanel: React.FC = () => {
   const activeBoard = useAtomValue(activeBoardAtom);
   const activeRoomLink = useAtomValue(activeRoomLinkAtom);
   const collabAPI = useAtomValue(collabAPIAtom);
+  const commentsChangedAt = useAtomValue(commentsChangedAtAtom);
   const currentUser = getCurrentUser();
   const [target, setTarget] = useState<CommentTarget | null>(null);
   const [isResolvingTarget, setIsResolvingTarget] = useState(false);
@@ -223,6 +230,25 @@ export const CommentsPanel: React.FC = () => {
     };
   }, [refresh, target]);
 
+  // another member said the comments changed: reload now (RD-570)
+  useEffect(() => {
+    if (commentsChangedAt && target?.kind === "shared") {
+      void refresh({ silent: true });
+    }
+  }, [commentsChangedAt, refresh, target]);
+
+  // only what the panel has actually shown counts as read: closing it before
+  // a new comment arrived used to mark that comment read too, so its author
+  // never got noticed (RD-570)
+  useEffect(() => {
+    if (target?.kind !== "shared" || !comments.length) {
+      return;
+    }
+    // +1: the database keeps microseconds that the millisecond time drops
+    const latest = Math.max(...comments.map((comment) => comment.createdAt));
+    markCommentsSeen(target.id, latest + 1, { onlyForward: true });
+  }, [comments, target]);
+
   const addComment = async () => {
     const trimmed = body.trim();
     if (!target || !trimmed || isSaving) {
@@ -241,6 +267,7 @@ export const CommentsPanel: React.FC = () => {
           t("app.user"),
       });
       setComments((prev) => [...prev, comment]);
+      collabAPI?.notifyCommentsChanged();
       setBody("");
       setReferencedIds([]);
       inputRef.current?.focus();
@@ -302,6 +329,7 @@ export const CommentsPanel: React.FC = () => {
       setComments((prev) =>
         prev.map((comment) => (comment.id === updated.id ? updated : comment)),
       );
+      collabAPI?.notifyCommentsChanged();
       cancelEdit();
     } catch (err) {
       console.error("Failed to edit comment:", err);
@@ -329,6 +357,7 @@ export const CommentsPanel: React.FC = () => {
     try {
       await CommentsStore.delete(target, id);
       setComments((prev) => prev.filter((comment) => comment.id !== id));
+      collabAPI?.notifyCommentsChanged();
       void appDialog.toast({ title: t("app.commentDeletedSuccessfully") });
     } catch (err) {
       console.error("Failed to delete comment:", err);
@@ -392,7 +421,10 @@ export const CommentsPanel: React.FC = () => {
           <div className="comments-panel__reference comments-panel__reference--pending">
             <span>
               {t("app.referencedElementsCount", {
-                count: referencedIds.length,
+                count: countReferencedElements(
+                  referencedIds,
+                  excalidrawAPI?.getSceneElementsIncludingDeleted() ?? [],
+                ),
               })}
             </span>
             <button
@@ -487,7 +519,11 @@ export const CommentsPanel: React.FC = () => {
                         }
                       >
                         {t("app.showReferencedElements", {
-                          count: comment.elementIds.length,
+                          count: countReferencedElements(
+                            comment.elementIds,
+                            excalidrawAPI?.getSceneElementsIncludingDeleted() ??
+                              [],
+                          ),
                         })}
                       </button>
                     )}

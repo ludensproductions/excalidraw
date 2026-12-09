@@ -10,6 +10,7 @@ import HotkeyLabel from "./HotkeyLabel";
 import {
   activeColorPickerSectionAtom,
   getColorNameAndShadeFromColor,
+  getCustomColorShades,
 } from "./colorPickerUtils";
 
 interface ShadeListProps {
@@ -81,6 +82,36 @@ export const ShadeList = ({
         </div>
       );
     }
+  }
+
+  // a color picked with the system picker, the hex code or the eye dropper
+  // isn't in the palette: offer lighter and darker versions of it (RD-579)
+  const custom = colorObj ? null : getCustomColorShades(color);
+  if (custom) {
+    return (
+      <div className="color-picker-content--default shades">
+        {custom.shades.map((shadeColor, i) => (
+          <button
+            tabIndex={-1}
+            key={i}
+            type="button"
+            className={clsx(
+              "color-picker__button color-picker__button--large has-outline",
+              { active: i === custom.active },
+            )}
+            aria-label={t("colorPicker.shade")}
+            title={shadeColor}
+            style={{ "--swatch-color": shadeColor }}
+            onClick={() => {
+              onChange(shadeColor);
+              setActiveColorPickerSection("shades");
+            }}
+          >
+            <div className="color-picker__button-outline" />
+          </button>
+        ))}
+      </div>
+    );
   }
 
   return (

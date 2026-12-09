@@ -4170,6 +4170,7 @@ class App extends React.Component<AppProps, AppState> {
 
       if (elements) {
         this.scene.replaceAllElements(elements);
+        this.deselectLockedElements();
       }
 
       if (collaborators) {
@@ -4177,6 +4178,43 @@ class App extends React.Component<AppProps, AppState> {
       }
     },
   );
+
+  /**
+   * A collaborator can lock an element we have selected. Keeping it selected
+   * would still let us delete or edit it (RD-647), so drop it from the
+   * selection, as locking it ourselves does.
+   */
+  private deselectLockedElements = () => {
+    this.setState((prevState) => {
+      const elementsMap = this.scene.getNonDeletedElementsMap();
+      const selectedIds = Object.keys(prevState.selectedElementIds);
+      if (!selectedIds.some((id) => elementsMap.get(id)?.locked)) {
+        return null;
+      }
+      const nextSelectedElementIds: Record<ExcalidrawElement["id"], true> = {};
+      for (const id of selectedIds) {
+        if (!elementsMap.get(id)?.locked) {
+          nextSelectedElementIds[id] = true;
+        }
+      }
+      return {
+        ...selectGroupsForSelectedElements(
+          {
+            editingGroupId: prevState.editingGroupId,
+            selectedElementIds: nextSelectedElementIds,
+          },
+          this.scene.getNonDeletedElements(),
+          prevState,
+          this,
+        ),
+        selectedLinearElement: elementsMap.get(
+          prevState.selectedLinearElement?.elementId ?? "",
+        )?.locked
+          ? null
+          : prevState.selectedLinearElement,
+      };
+    });
+  };
 
   public applyDeltas = (
     deltas: StoreDelta[],
@@ -7765,10 +7803,56 @@ class App extends React.Component<AppProps, AppState> {
     } else if (this.state.viewModeEnabled) {
       this.setState({
         activeEmbeddable: null,
-        selectedElementIds: {},
+        ...this.getViewModeClickSelection(event, scenePointer),
       });
     }
   };
+
+  /**
+   * RD-596: read-only collaborators select elements (to reference them in a
+   * comment) without being able to edit them. A drag is a pan, not a click.
+   */
+  private getViewModeClickSelection(
+    event: React.PointerEvent<HTMLCanvasElement>,
+    scenePointer: { x: number; y: number },
+  ): Pick<AppState, "selectedElementIds" | "selectedGroupIds"> {
+    const down = this.lastPointerDownEvent;
+    const isClick =
+      !!down &&
+      down.button === POINTER_BUTTON.MAIN &&
+      Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) <
+        DRAGGING_THRESHOLD;
+    if (!this.props.viewModeSelectionEnabled || !isClick) {
+      return { selectedElementIds: {}, selectedGroupIds: {} };
+    }
+    const hitElement = this.getElementAtPosition(
+      scenePointer.x,
+      scenePointer.y,
+      { includeLockedElements: true },
+    );
+    if (!hitElement) {
+      return event.shiftKey
+        ? {
+            selectedElementIds: this.state.selectedElementIds,
+            selectedGroupIds: this.state.selectedGroupIds,
+          }
+        : { selectedElementIds: {}, selectedGroupIds: {} };
+    }
+    const elementId = isBoundToContainer(hitElement)
+      ? hitElement.containerId
+      : hitElement.id;
+    const selectedElementIds: Record<string, true> = event.shiftKey
+      ? { ...this.state.selectedElementIds, [elementId]: true }
+      : { [elementId]: true };
+    const { selectedElementIds: withGroups, selectedGroupIds } =
+      selectGroupsForSelectedElements(
+        { editingGroupId: null, selectedElementIds },
+        this.scene.getNonDeletedElements(),
+        this.state,
+        this,
+      );
+    return { selectedElementIds: withGroups, selectedGroupIds };
+  }
 
   private maybeOpenContextMenuAfterPointerDownOnTouchDevices = (
     event: React.PointerEvent<HTMLElement>,
@@ -11731,6 +11815,18 @@ class App extends React.Component<AppProps, AppState> {
 
     if (fileItems.length > 0) {
       const { file, fileHandle } = fileItems[0];
+      // RD-638: a dropped PDF etc. was reported as "only .excalidraw is
+      // allowed" although images are accepted too
+      if (file?.name && !/\.excalidraw(lib)?$/i.test(file.name)) {
+        this.setState({
+          errorMessage: t("alerts.dropFileNotSupported", {
+            maxImage: Math.trunc(
+              this.props.imageOptions.maxFileSizeBytes / 1024 / 1024,
+            ),
+          }),
+        });
+        return;
+      }
       if (file) {
         // Attempt to parse an excalidraw/excalidrawlib file
         await this.loadFileToCanvas(file, fileHandle);

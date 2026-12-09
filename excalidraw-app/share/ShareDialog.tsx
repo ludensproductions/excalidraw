@@ -12,11 +12,16 @@ import {
 } from "@excalidraw/excalidraw/components/icons";
 import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
 import { useI18n } from "@excalidraw/excalidraw/i18n";
+import {
+  formatMB,
+  MAX_SCENE_FILE_SIZE_BYTES,
+} from "@excalidraw/excalidraw/errors";
 import { getFrame } from "@excalidraw/common";
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 
 import { atom, useAtom, useAtomValue } from "../app-jotai";
+import { FILE_UPLOAD_MAX_BYTES } from "../app_constants";
 import { appDialog } from "../appDialog";
 import {
   AUTH_FIELD_LIMITS,
@@ -571,6 +576,12 @@ const ShareDialogPicker = (props: ShareDialogProps) => {
           </div>
           <div className="ShareDialog__picker__description">
             {t("exportDialog.link_details")}
+          </div>
+          <div className="ShareDialog__picker__description ShareDialog__picker__note">
+            {t("exportDialog.link_maxSize", {
+              maxSize: formatMB(MAX_SCENE_FILE_SIZE_BYTES),
+              maxImageSize: formatMB(FILE_UPLOAD_MAX_BYTES),
+            })}
           </div>
 
           <div className="ShareDialog__picker__button">

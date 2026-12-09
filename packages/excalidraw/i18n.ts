@@ -191,6 +191,57 @@ export const isLocalizedText = (text: string) => {
   return localizedTextCache.patterns.some((pattern) => pattern.test(text));
 };
 
+const collectEntries = (data: any, prefix = ""): [string, string][] =>
+  Object.entries(data ?? {}).flatMap(([key, value]) =>
+    typeof value === "string"
+      ? [[`${prefix}${key}`, value] as [string, string]]
+      : value && typeof value === "object"
+      ? collectEntries(value, `${prefix}${key}.`)
+      : [],
+  );
+
+/**
+ * The key (and {{params}}) of a text that t() produced in the current
+ * language, so it can be shown again in another language. Messages kept in
+ * state as plain text stayed in the old language after switching it (RD-569).
+ */
+export const findTranslation = (
+  text: string,
+): {
+  key: TranslationKeys;
+  replacement?: { [key: string]: string };
+} | null => {
+  const data = Object.keys(currentLangData).length
+    ? currentLangData
+    : fallbackLangData;
+  const entries = collectEntries(data);
+  const exact = entries.find(([, value]) => value === text);
+  if (exact) {
+    return { key: exact[0] as TranslationKeys };
+  }
+  for (const [key, value] of entries) {
+    const names = [...value.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+    if (!names.length) {
+      continue;
+    }
+    const pattern = new RegExp(
+      `^${value
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\\\{\\\{\w+\\\}\\\}/g, "([\\s\\S]*?)")}$`,
+    );
+    const match = pattern.exec(text);
+    if (match) {
+      return {
+        key: key as TranslationKeys,
+        replacement: Object.fromEntries(
+          names.map((name, index) => [name, match[index + 1]]),
+        ),
+      };
+    }
+  }
+  return null;
+};
+
 /** @private atom used solely to rerender components using `useI18n` hook */
 const editorLangCodeAtom = atom(defaultLang.code);
 

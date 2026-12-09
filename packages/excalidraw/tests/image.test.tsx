@@ -173,4 +173,22 @@ describe("image insertion", () => {
       );
     });
   });
+
+  // RD-638
+  it("explains which files can be dropped when one isn't supported", async () => {
+    await setupImageTest([DEER_IMAGE_DIMENSIONS]);
+
+    await API.drop([
+      {
+        kind: "file",
+        file: new File(["%PDF-1.4"], "doc.pdf", { type: "application/pdf" }),
+      },
+    ]);
+
+    await waitFor(() => {
+      expect(h.state.errorMessage).toBe(
+        "This file type can't be added to the board. Only images (PNG, JPG, GIF, WebP, SVG, BMP, ICO or AVIF) up to 4 MB and .excalidraw or .excalidrawlib files are allowed.",
+      );
+    });
+  });
 });

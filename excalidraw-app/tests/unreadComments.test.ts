@@ -18,4 +18,14 @@ describe("unread comments counter (RD-570)", () => {
       JSON.parse(localStorage.getItem("excalidraw-comments-seen")!),
     ).toEqual({ a: 100, b: 200 });
   });
+
+  it("never moves the read mark back (the panel marks what it showed)", () => {
+    localStorage.removeItem("excalidraw-comments-seen");
+    markCommentsSeen("a", 500);
+    markCommentsSeen("a", 300, { onlyForward: true });
+    markCommentsSeen("b", 300, { onlyForward: true });
+    expect(
+      JSON.parse(localStorage.getItem("excalidraw-comments-seen")!),
+    ).toEqual({ a: 500, b: 300 });
+  });
 });

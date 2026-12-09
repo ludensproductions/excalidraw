@@ -952,10 +952,10 @@ const ExcalidrawWrapper = () => {
     [setShareDialogState],
   );
 
-  const navigateBackToDashboard = useCallback(async () => {
-    await dashboardState.flushAutoSave();
-    dashboardState.getOnBack()?.();
-  }, []);
+  const navigateBackToDashboard = useCallback(
+    () => dashboardState.goBack(),
+    [],
+  );
 
   // ---------------------------------------------------------------------------
   // onExport — intercepts file save to wait for pending image loads
@@ -1041,6 +1041,8 @@ const ExcalidrawWrapper = () => {
         isCollaborating={isCollaborating}
         onPointerUpdate={collabAPI?.onPointerUpdate}
         viewModeEnabled={isReadOnlySession ? true : undefined}
+        // RD-596: read-only collaborators select elements to reference them
+        viewModeSelectionEnabled={isReadOnlySession}
         UIOptions={{
           // the desktop top bar (back + toolbar + share buttons) needs ~930px,
           // below that switch to the phone layout instead of overflowing

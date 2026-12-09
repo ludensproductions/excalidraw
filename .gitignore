@@ -29,3 +29,5 @@ meta*.json
 
 # database backups from scripts/update-prod.sh
 /backups
+
+.tmp-claude/

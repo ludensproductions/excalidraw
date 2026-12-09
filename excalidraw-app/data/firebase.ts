@@ -1,6 +1,7 @@
 import { reconcileElements } from "@excalidraw/excalidraw";
 import { MIME_TYPES, toBrandedType } from "@excalidraw/common";
 import { decompressData } from "@excalidraw/excalidraw/data/encode";
+import { MAX_SCENE_FILE_SIZE_BYTES } from "@excalidraw/excalidraw/errors";
 import {
   encryptData,
   decryptData,
@@ -380,10 +381,13 @@ const generateShareLinkId = (): string => {
 export const saveShareLinkToFirebase = async (
   payload: Uint8Array,
 ): Promise<
-  { id: string } | { error: "TOO_BIG" } | { error: "FAILED"; message?: string }
+  | { id: string }
+  | { error: "TOO_BIG"; size: number }
+  | { error: "FAILED"; message?: string }
 > => {
-  if (payload.byteLength > 25_000_000) {
-    return { error: "TOO_BIG" };
+  // same limit as opening a board from a file, so the UI can show it
+  if (payload.byteLength > MAX_SCENE_FILE_SIZE_BYTES) {
+    return { error: "TOO_BIG", size: payload.byteLength };
   }
   try {
     const id = generateShareLinkId();
