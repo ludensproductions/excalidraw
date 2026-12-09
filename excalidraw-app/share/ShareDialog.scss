@@ -55,6 +55,91 @@
       }
     }
 
+    // placeholders while the links and members load
+    &__skeleton {
+      display: block;
+      border-radius: 0.5rem;
+      // surface colors follow the light/dark theme
+      background: linear-gradient(
+        90deg,
+        var(--color-surface-high) 25%,
+        color-mix(
+            in srgb,
+            var(--color-surface-high) 85%,
+            var(--text-primary-color)
+          )
+          50%,
+        var(--color-surface-high) 75%
+      );
+      background-size: 200% 100%;
+      animation: share-dialog-skeleton 1.2s ease-in-out infinite;
+
+      &__field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      // same sizes as the real label, input, QR switch, QR, caption and
+      // member row, so nothing moves when they replace the placeholders
+      &--label {
+        width: 8rem;
+        height: 1.3125rem;
+        border-radius: 0.25rem;
+      }
+
+      &--input {
+        width: 100%;
+        height: 3rem;
+      }
+
+      &--pill {
+        align-self: center;
+        width: 9rem;
+        height: 2.125rem;
+        border-radius: 0.625rem;
+      }
+
+      &--qr {
+        align-self: center;
+        width: 150px;
+        height: 150px;
+      }
+
+      &--caption {
+        align-self: center;
+        width: min(22rem, 100%);
+        height: 3.25rem;
+      }
+
+      &--name {
+        flex: 1 1 8rem;
+        max-width: 10rem;
+        height: 1rem;
+        border-radius: 0.25rem;
+      }
+
+      &--select {
+        flex: 0 0 auto;
+        width: 8.5rem;
+        height: 2rem;
+        margin-left: auto;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    @keyframes share-dialog-skeleton {
+      from {
+        background-position: 100% 0;
+      }
+      to {
+        background-position: -100% 0;
+      }
+    }
+
     // members of the shared board, owner only (RD-602)
     &__members {
       display: flex;

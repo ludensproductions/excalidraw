@@ -70,6 +70,39 @@ type MemberRow = {
   access: MemberAccess;
 };
 
+// Placeholders with the shape of what is still loading, so the dialog doesn't
+// open half empty and then jump (links, QR and members load from the backend)
+const SkeletonBar = ({ className }: { className: string }) => (
+  <span
+    className={clsx("ShareDialog__skeleton", className)}
+    aria-hidden="true"
+  />
+);
+
+const LinksSkeleton = () => (
+  <>
+    {[0, 1].map((index) => (
+      <div key={index} className="ShareDialog__skeleton__field">
+        <SkeletonBar className="ShareDialog__skeleton--label" />
+        <SkeletonBar className="ShareDialog__skeleton--input" />
+      </div>
+    ))}
+    <SkeletonBar className="ShareDialog__skeleton--pill" />
+    <SkeletonBar className="ShareDialog__skeleton--qr" />
+    <SkeletonBar className="ShareDialog__skeleton--caption" />
+  </>
+);
+
+const MembersSkeleton = () => (
+  <div className="ShareDialog__members" aria-hidden="true">
+    <SkeletonBar className="ShareDialog__skeleton--label" />
+    <div className="ShareDialog__members__row">
+      <SkeletonBar className="ShareDialog__skeleton--name" />
+      <SkeletonBar className="ShareDialog__skeleton--select" />
+    </div>
+  </div>
+);
+
 /** Owner only: who's on the board and their access (RD-602). One selector
  *  per person: Edición / Solo lectura / Sin acceso. Changes show at once
  *  (reverted if saving fails) and reach the member through the room socket;
@@ -131,7 +164,7 @@ const SharedMembersList = ({
   }, [roomId, roomKey, t, peerCount, membersChangedAt]);
 
   if (!boardId || !rows) {
-    return null;
+    return <MembersSkeleton />;
   }
 
   const setAccess = (userId: string, access: MemberAccess) =>
@@ -289,30 +322,39 @@ const ActiveRoomDialog = ({
   const [viewToken, setViewToken] = useState<string | null>(null);
   // RD-658: so does the edit link, so it can lift a view-link read-only
   const [editToken, setEditToken] = useState<string | null>(null);
+  // both links are shown together once loaded, with a skeleton until then
+  const [linksLoaded, setLinksLoaded] = useState(false);
   useEffect(() => {
     const room = getCollaborationLinkData(activeRoomLink);
     if (!isOwner || !room) {
       return;
     }
     let cancelled = false;
-    SharedBoardsStore.getViewToken(room.roomId, room.roomKey)
-      .then((token) => {
-        if (!cancelled) {
-          setViewToken(token);
-        }
-      })
-      .catch((error) => {
-        console.error("Failed to load the view-only link:", error);
-      });
-    SharedBoardsStore.getEditToken(room.roomId, room.roomKey)
-      .then((token) => {
-        if (!cancelled) {
-          setEditToken(token);
-        }
-      })
-      .catch((error) => {
-        console.error("Failed to load the edit link:", error);
-      });
+    setLinksLoaded(false);
+    void Promise.all([
+      SharedBoardsStore.getViewToken(room.roomId, room.roomKey)
+        .then((token) => {
+          if (!cancelled) {
+            setViewToken(token);
+          }
+        })
+        .catch((error) => {
+          console.error("Failed to load the view-only link:", error);
+        }),
+      SharedBoardsStore.getEditToken(room.roomId, room.roomKey)
+        .then((token) => {
+          if (!cancelled) {
+            setEditToken(token);
+          }
+        })
+        .catch((error) => {
+          console.error("Failed to load the edit link:", error);
+        }),
+    ]).then(() => {
+      if (!cancelled) {
+        setLinksLoaded(true);
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -409,56 +451,61 @@ const ActiveRoomDialog = ({
       </div>
       {isOwner && (
         <>
-          <TextField
-            ref={ref}
-            label={t("shareDialog.editLink")}
-            readonly
-            fullWidth
-            value={editLink}
-            onCopy={copyRoomLink}
-          />
-          <TextField
-            ref={readOnlyRef}
-            label={t("shareDialog.viewOnlyLink")}
-            readonly
-            fullWidth
-            value={readOnlyLink}
-            onCopy={copyReadOnlyLink}
-          />
-          <div className="ShareDialog__active__qrMode">
-            <RadioGroup
-              name="qrMode"
-              value={isQRCodeReadOnly}
-              onChange={setIsQRCodeReadOnly}
-              choices={[
-                {
-                  value: true,
-                  label: t("shareDialog.qrViewOnlyMode"),
-                  ariaLabel: t("shareDialog.qrViewOnlyMode"),
-                },
-                {
-                  value: false,
-                  label: t("shareDialog.qrEditMode"),
-                  ariaLabel: t("shareDialog.qrEditMode"),
-                },
-              ]}
-            />
-          </div>
-          {(!isQRCodeReadOnly || readOnlyLink) && (
-            <QRCode value={isQRCodeReadOnly ? readOnlyLink : editLink} />
+          {!linksLoaded && <LinksSkeleton />}
+          {linksLoaded && (
+            <>
+              <TextField
+                ref={ref}
+                label={t("shareDialog.editLink")}
+                readonly
+                fullWidth
+                value={editLink}
+                onCopy={copyRoomLink}
+              />
+              <TextField
+                ref={readOnlyRef}
+                label={t("shareDialog.viewOnlyLink")}
+                readonly
+                fullWidth
+                value={readOnlyLink}
+                onCopy={copyReadOnlyLink}
+              />
+              <div className="ShareDialog__active__qrMode">
+                <RadioGroup
+                  name="qrMode"
+                  value={isQRCodeReadOnly}
+                  onChange={setIsQRCodeReadOnly}
+                  choices={[
+                    {
+                      value: true,
+                      label: t("shareDialog.qrViewOnlyMode"),
+                      ariaLabel: t("shareDialog.qrViewOnlyMode"),
+                    },
+                    {
+                      value: false,
+                      label: t("shareDialog.qrEditMode"),
+                      ariaLabel: t("shareDialog.qrEditMode"),
+                    },
+                  ]}
+                />
+              </div>
+              {(!isQRCodeReadOnly || readOnlyLink) && (
+                <QRCode value={isQRCodeReadOnly ? readOnlyLink : editLink} />
+              )}
+              <p
+                className={clsx("ShareDialog__active__qrCaption", {
+                  "ShareDialog__active__qrCaption--edit": !isQRCodeReadOnly,
+                })}
+                role="status"
+              >
+                {t(
+                  isQRCodeReadOnly
+                    ? "shareDialog.qrViewOnlyCaption"
+                    : "shareDialog.qrEditCaption",
+                )}
+              </p>
+            </>
           )}
-          <p
-            className={clsx("ShareDialog__active__qrCaption", {
-              "ShareDialog__active__qrCaption--edit": !isQRCodeReadOnly,
-            })}
-            role="status"
-          >
-            {t(
-              isQRCodeReadOnly
-                ? "shareDialog.qrViewOnlyCaption"
-                : "shareDialog.qrEditCaption",
-            )}
-          </p>
           {linkData && (
             <SharedMembersList
               collabAPI={collabAPI}
