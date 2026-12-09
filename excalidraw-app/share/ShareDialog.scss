@@ -153,6 +153,13 @@
         }
       }
 
+      // size limits under the link description, quieter than the main text
+      &__note {
+        margin-top: -1rem;
+        font-size: 0.75rem;
+        color: var(--color-gray-60);
+      }
+
       &__button {
         display: flex;
 

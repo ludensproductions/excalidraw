@@ -11,6 +11,10 @@ import { serializeAsJSON } from "@excalidraw/excalidraw/data/json";
 import { isInvisiblySmallElement } from "@excalidraw/element";
 import { isInitializedImageElement } from "@excalidraw/element";
 import { t } from "@excalidraw/excalidraw/i18n";
+import {
+  formatMB,
+  MAX_SCENE_FILE_SIZE_BYTES,
+} from "@excalidraw/excalidraw/errors";
 import { bytesToHexString } from "@excalidraw/common";
 
 import type { UserIdleState } from "@excalidraw/common";
@@ -339,7 +343,10 @@ export const exportToBackend = async (
       if (result.error === "TOO_BIG") {
         return {
           url: null,
-          errorMessage: t("alerts.couldNotCreateShareableLinkTooBig"),
+          errorMessage: t("alerts.couldNotCreateShareableLinkTooBig", {
+            size: formatMB(result.size),
+            max: formatMB(MAX_SCENE_FILE_SIZE_BYTES),
+          }),
         };
       }
       return {

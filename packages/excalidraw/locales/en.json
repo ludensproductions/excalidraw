@@ -262,7 +262,7 @@
   "alerts": {
     "clearReset": "This will clear the whole canvas. Are you sure?",
     "couldNotCreateShareableLink": "Couldn't create shareable link.",
-    "couldNotCreateShareableLinkTooBig": "Couldn't create shareable link: the scene is too big",
+    "couldNotCreateShareableLinkTooBig": "Couldn't create shareable link: the board is {{size}} MB and the maximum allowed is {{max}} MB.",
     "couldNotLoadInvalidFile": "The file couldn't be opened: it's damaged or isn't a valid board. Only .excalidraw files are allowed, like the ones created with \"Save to disk\".",
     "importBackendFailed": "Importing from backend failed.",
     "cannotExportEmptyCanvas": "Cannot export empty canvas.",
@@ -318,6 +318,7 @@
     "selection": "Selection",
     "lasso": "Lasso selection",
     "image": "Insert image",
+    "imageMaxSize": "max. {{maxSize}} MB",
     "rectangle": "Rectangle",
     "diamond": "Diamond",
     "ellipse": "Ellipse",
@@ -447,6 +448,7 @@
     "share_link_title": "Share link",
     "link_field_label": "Link",
     "link_details": "Export as a read-only link.",
+    "link_maxSize": "The board can weigh up to {{maxSize}} MB, not counting images; each image, up to {{maxImageSize}} MB.",
     "link_button": "Create link"
   },
   "helpDialog": {

@@ -262,7 +262,7 @@
   "alerts": {
     "clearReset": "Esto limpiará todo el lienzo. ¿Estás seguro?",
     "couldNotCreateShareableLink": "No se pudo crear la copia.",
-    "couldNotCreateShareableLinkTooBig": "No se pudo crear la copia: el tablero es demasiado grande",
+    "couldNotCreateShareableLinkTooBig": "No se pudo crear la copia: el tablero pesa {{size}} MB y el máximo permitido es de {{max}} MB.",
     "couldNotLoadInvalidFile": "No se pudo abrir el archivo: está dañado o no es un tablero válido. Solo se admiten archivos .excalidraw, como los que se generan con «Guardar en el disco».",
     "importBackendFailed": "La importación falló.",
     "cannotExportEmptyCanvas": "No se puede exportar un lienzo vacío",
@@ -318,6 +318,7 @@
     "selection": "Selección",
     "lasso": "Lazo",
     "image": "Insertar imagen",
+    "imageMaxSize": "máx. {{maxSize}} MB",
     "rectangle": "Rectángulo",
     "diamond": "Diamante",
     "ellipse": "Elipse",
@@ -443,6 +444,7 @@
     "share_link_title": "Compartir enlace",
     "link_field_label": "Enlace",
     "link_details": "Crear un enlace para que otra persona duplique este tablero en su cuenta.",
+    "link_maxSize": "El tablero puede pesar hasta {{maxSize}} MB sin contar las imágenes; cada imagen, hasta {{maxImageSize}} MB.",
     "link_button": "Crear enlace"
   },
   "helpDialog": {

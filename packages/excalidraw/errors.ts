@@ -66,7 +66,8 @@ export const assertSceneFile = (file: Blob, extensions: string[]) => {
   }
 };
 
-const formatMB = (bytes: number) =>
+/** a size in bytes as MB, in the user's language (e.g. "23,8") */
+export const formatMB = (bytes: number) =>
   new Intl.NumberFormat(getLanguage().code, {
     maximumFractionDigits: 1,
   }).format(bytes / 1024 / 1024);
