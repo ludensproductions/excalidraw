@@ -1184,9 +1184,14 @@ class Collab extends PureComponent<CollabProps, CollabState> {
           roomId,
           roomKey,
         ).catch(() => null);
-        await this.handleUnavailableCollaborationLink({
-          removed: status === "no_access",
-        });
+        // only call it closed when the backend says so: a room that is still
+        // active (the join request failed) or whose state is unknown gets the
+        // connection error instead
+        await this.handleUnavailableCollaborationLink(
+          status === "closed" || status === "no_access"
+            ? { removed: status === "no_access" }
+            : { unreachable: true },
+        );
         return null;
       }
       // a permission set by the owner wins over the link used (RD-602)
