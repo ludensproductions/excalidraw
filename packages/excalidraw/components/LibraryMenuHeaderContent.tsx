@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { isIOS, muteFSAbortError } from "@excalidraw/common";
 
@@ -13,19 +13,10 @@ import { t } from "../i18n";
 
 import { useApp, useExcalidrawSetAppState } from "./App";
 import ConfirmDialog from "./ConfirmDialog";
-import { Dialog } from "./Dialog";
 import { isLibraryMenuOpenAtom } from "./LibraryMenu";
 import PublishLibrary from "./PublishLibrary";
-import { ToolButton } from "./ToolButton";
-import Trans from "./Trans";
 import DropdownMenu from "./dropdownMenu/DropdownMenu";
-import {
-  DotsIcon,
-  ExportIcon,
-  LoadIcon,
-  publishIcon,
-  TrashIcon,
-} from "./icons";
+import { DotsIcon, ExportIcon, LoadIcon, pencilIcon, TrashIcon } from "./icons";
 
 import type Library from "../data/library";
 import type { LibraryItem, LibraryItems, UIAppState } from "../types";
@@ -100,61 +91,6 @@ export const LibraryDropdownMenuButton: React.FC<{
 
   const [showPublishLibraryDialog, setShowPublishLibraryDialog] =
     useState(false);
-  const [publishLibSuccess, setPublishLibSuccess] = useState<null | {
-    url: string;
-    authorName: string;
-  }>(null);
-  const renderPublishSuccess = useCallback(() => {
-    return (
-      <Dialog
-        onCloseRequest={() => setPublishLibSuccess(null)}
-        title={t("publishSuccessDialog.title")}
-        className="publish-library-success"
-        size="small"
-      >
-        <p>
-          <Trans
-            i18nKey="publishSuccessDialog.content"
-            authorName={publishLibSuccess!.authorName}
-            link={(el) => (
-              <a
-                href={publishLibSuccess?.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {el}
-              </a>
-            )}
-          />
-        </p>
-        <ToolButton
-          type="button"
-          title={t("buttons.close")}
-          aria-label={t("buttons.close")}
-          label={t("buttons.close")}
-          onClick={() => setPublishLibSuccess(null)}
-          data-testid="publish-library-success-close"
-          className="publish-library-success-close"
-        />
-      </Dialog>
-    );
-  }, [setPublishLibSuccess, publishLibSuccess]);
-
-  const onPublishLibSuccess = (
-    data: { url: string; authorName: string },
-    libraryItems: LibraryItems,
-  ) => {
-    setShowPublishLibraryDialog(false);
-    setPublishLibSuccess({ url: data.url, authorName: data.authorName });
-    const nextLibItems = libraryItems.slice();
-    nextLibItems.forEach((libItem) => {
-      if (selectedItems.includes(libItem.id)) {
-        libItem.status = "published";
-      }
-    });
-    library.setLibrary(nextLibItems);
-  };
-
   const onLibraryImport = async () => {
     try {
       await library.updateLibrary({
@@ -221,7 +157,7 @@ export const LibraryDropdownMenuButton: React.FC<{
           )}
           {itemsSelected && (
             <DropdownMenu.Item
-              icon={publishIcon}
+              icon={pencilIcon}
               onSelect={() => setShowPublishLibraryDialog(true)}
               data-testid="lib-dropdown--remove"
             >
@@ -255,20 +191,21 @@ export const LibraryDropdownMenuButton: React.FC<{
             libraryItemsData.libraryItems,
             selectedItems,
           )}
+          allLibraryItems={libraryItemsData.libraryItems}
           appState={appState}
-          onSuccess={(data) =>
-            onPublishLibSuccess(data, libraryItemsData.libraryItems)
-          }
-          onError={(error) => window.alert(error)}
-          updateItemsInStorage={() =>
-            library.setLibrary(libraryItemsData.libraryItems)
-          }
+          updateItemsInStorage={(renamedItems) => {
+            const byId = new Map(renamedItems.map((item) => [item.id, item]));
+            library.setLibrary(
+              libraryItemsData.libraryItems.map(
+                (item) => byId.get(item.id) ?? item,
+              ),
+            );
+          }}
           onRemove={(id: string) =>
             onSelectItems(selectedItems.filter((_id) => _id !== id))
           }
         />
       )}
-      {publishLibSuccess && renderPublishSuccess()}
     </div>
   );
 };

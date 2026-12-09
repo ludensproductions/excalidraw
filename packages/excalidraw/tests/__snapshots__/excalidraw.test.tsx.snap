@@ -75,7 +75,6 @@ exports[`<Excalidraw/> > <MainMenu/> > should render main menu with host menu it
       data-testid="help-menu-item"
       role="menuitem"
       tabindex="-1"
-      title="Help"
     >
       <div
         class="dropdown-menu-item__icon"
@@ -165,7 +164,6 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       data-testid="load-button"
       role="menuitem"
       tabindex="-1"
-      title="Open"
     >
       <div
         class="dropdown-menu-item__icon"
@@ -210,7 +208,6 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       data-testid="json-export-button"
       role="menuitem"
       tabindex="-1"
-      title="Save to..."
     >
       <div
         class="dropdown-menu-item__icon"
@@ -250,7 +247,6 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       data-testid="image-export-button"
       role="menuitem"
       tabindex="-1"
-      title="Export image..."
     >
       <div
         class="dropdown-menu-item__icon"
@@ -319,7 +315,6 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       data-testid="clear-canvas-button"
       role="menuitem"
       tabindex="-1"
-      title="Reset the canvas"
     >
       <div
         class="dropdown-menu-item__icon"
@@ -365,7 +360,6 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
       data-testid="toggle-dark-mode"
       role="menuitem"
       tabindex="-1"
-      title="Dark mode"
     >
       <div
         class="dropdown-menu-item__icon"

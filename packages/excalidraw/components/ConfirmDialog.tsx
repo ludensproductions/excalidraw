@@ -17,6 +17,8 @@ interface Props extends Omit<DialogProps, "onCloseRequest"> {
   onCancel: () => void;
   confirmText?: string;
   cancelText?: string;
+  /** "primary" for a confirmation that doesn't destroy anything */
+  confirmActionType?: "danger" | "primary";
 }
 const ConfirmDialog = (props: Props) => {
   const {
@@ -25,6 +27,7 @@ const ConfirmDialog = (props: Props) => {
     children,
     confirmText = t("buttons.confirm"),
     cancelText = t("buttons.cancel"),
+    confirmActionType = "danger",
     className = "",
     ...rest
   } = props;
@@ -72,7 +75,7 @@ const ConfirmDialog = (props: Props) => {
 
             container?.focus();
           }}
-          actionType="danger"
+          actionType={confirmActionType}
         />
       </div>
     </Dialog>

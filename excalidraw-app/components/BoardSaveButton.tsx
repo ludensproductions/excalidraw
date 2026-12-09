@@ -88,7 +88,45 @@ export const BoardTitle: React.FC<{
   );
 };
 
-/** Autosave state of the open board, next to "Volver" (RD-589). */
+const svgProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+  "aria-hidden": true,
+} as const;
+
+const AUTO_SAVE_ICONS = {
+  // pencil: there are changes waiting to be saved
+  unsaved: (
+    <svg {...svgProps}>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" />
+    </svg>
+  ),
+  // arrows going round while it saves
+  saving: (
+    <svg {...svgProps}>
+      <path d="M21 12a9 9 0 01-15.5 6.2L3 16" />
+      <path d="M3 12a9 9 0 0115.5-6.2L21 8" />
+      <polyline points="21 3 21 8 16 8" />
+      <polyline points="3 21 3 16 8 16" />
+    </svg>
+  ),
+  saved: <SaveIcon />,
+  error: (
+    <svg {...svgProps}>
+      <circle cx="12" cy="12" r="9" />
+      <line x1="12" y1="7.5" x2="12" y2="12.5" />
+      <line x1="12" y1="16.2" x2="12" y2="16.3" />
+    </svg>
+  ),
+} as const;
+
+/** Autosave state of the open board, next to "Volver" (RD-589); an icon with
+ *  the state as its tooltip, to keep the row short (RD-580). */
 export const AutoSaveIndicator: React.FC = () => {
   const status = useAtomValue(autoSaveStatusAtom);
   const { t } = useI18n();
@@ -96,13 +134,16 @@ export const AutoSaveIndicator: React.FC = () => {
   if (status === "idle") {
     return null;
   }
+  const label = t(AUTO_SAVE_LABELS[status]);
   return (
     <span
       className={`autosave-status autosave-status--${status}`}
       role="status"
       aria-live="polite"
+      aria-label={label}
+      title={label}
     >
-      {t(AUTO_SAVE_LABELS[status])}
+      {AUTO_SAVE_ICONS[status]}
     </span>
   );
 };

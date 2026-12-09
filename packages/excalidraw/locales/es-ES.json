@@ -203,9 +203,11 @@
       "inputPlaceholder": "Buscar en biblioteca",
       "heading": "Coincidencias en biblioteca",
       "noResults": "No se encontraron resultados",
-      "clearSearch": "Limpiar búsqueda"
+      "clearSearch": "Limpiar búsqueda",
+      "escToClear": "para limpiar"
     },
-    "importDialogDescription": "Archivos de biblioteca Excalidraw"
+    "importDialogDescription": "Archivos de biblioteca Excalidraw",
+    "groupDefaultName": "elementos grupo"
   },
   "search": {
     "title": "Encontrar en lienzo",
@@ -249,11 +251,11 @@
     "exitZenMode": "Salir del modo Zen",
     "exitViewMode": "Salir del modo presentación",
     "cancel": "Cancelar",
-    "saveLibNames": "Guardar nombres y salir",
+    "saveLibNames": "Guardar",
     "clear": "Borrar",
     "remove": "Eliminar",
     "embed": "Alternar incrustación",
-    "publishLibrary": "Renombrar o publicar",
+    "publishLibrary": "Renombrar",
     "submit": "Enviar",
     "confirm": "Confirmar",
     "embeddableInteractionButton": "Pulsa para interactuar",
@@ -484,8 +486,8 @@
     "title": "Borrar lienzo"
   },
   "publishDialog": {
-    "title": "Publicar biblioteca",
-    "itemName": "Nombre del artículo",
+    "title": "Renombrar elementos de biblioteca",
+    "itemName": "Nombre del elemento",
     "authorName": "Nombre del autor",
     "githubUsername": "Usuario de contacto",
     "twitterUsername": "Nombre de usuario de Twitter",
@@ -509,7 +511,9 @@
     "noteLicense": "Al enviarla, aceptas que la biblioteca pueda compartirse internamente según las políticas de la organización.",
     "noteItems": "Cada elemento de la biblioteca debe tener su propio nombre para que sea filtrable. Los siguientes elementos de la biblioteca serán incluidos:",
     "atleastOneLibItem": "Por favor, seleccione al menos un elemento de la biblioteca para empezar",
-    "republishWarning": "Nota: algunos de los elementos seleccionados están marcados como ya publicados/enviados. Sólo debería volver a enviar elementos cuando se actualice una biblioteca o envío."
+    "republishWarning": "Nota: algunos de los elementos seleccionados están marcados como ya publicados/enviados. Sólo debería volver a enviar elementos cuando se actualice una biblioteca o envío.",
+    "confirmRenameTitle": "Renombrar elementos",
+    "confirmRename": "¿Guardar los nuevos nombres de los elementos de la biblioteca?"
   },
   "publishSuccessDialog": {
     "title": "Biblioteca enviada",
@@ -568,6 +572,7 @@
   },
   "toast": {
     "addedToLibrary": "Añadido a la biblioteca",
+    "alreadyInLibrary": "Ya está en tu biblioteca",
     "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado en el portapapeles.",
     "copyToClipboardAsPng": "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
@@ -687,7 +692,16 @@
       "noMatch": "No hay comandos coincidentes..."
     },
     "itemNotAvailable": "Comando no disponible...",
-    "shortcutHint": "Para la paleta de comandos, utilice {{shortcut}}"
+    "shortcutHint": "Para la paleta de comandos, utilice {{shortcut}}",
+    "categories": {
+      "app": "Aplicación",
+      "export": "Exportar",
+      "tools": "Herramientas",
+      "editor": "Editor",
+      "elements": "Elementos",
+      "links": "Enlaces",
+      "library": "Biblioteca"
+    }
   },
   "keys": {
     "ctrl": "Control",

@@ -108,6 +108,9 @@ export type SocketUpdateDataSource = {
   MEMBERS_CHANGED: {
     type: WS_SUBTYPES.MEMBERS_CHANGED;
   };
+  COMMENTS_CHANGED: {
+    type: WS_SUBTYPES.COMMENTS_CHANGED;
+  };
   MOUSE_LOCATION: {
     type: WS_SUBTYPES.MOUSE_LOCATION;
     payload: {

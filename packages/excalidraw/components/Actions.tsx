@@ -1100,9 +1100,10 @@ export const ShapesSwitcher = ({
               : "";
           const letter =
             key && capitalizeString(typeof key === "string" ? key : key[0]);
-          const shortcut = letter
-            ? `${letter} ${t("helpDialog.or")} ${numericKey}`
-            : `${numericKey}`;
+          // the hand tool has no numeric key: "H", not "H o null"
+          const shortcut = [letter, numericKey]
+            .filter(Boolean)
+            .join(` ${t("helpDialog.or")} `);
           const keybindingLabel =
             value === "hand" ? undefined : numericKey || letter;
 

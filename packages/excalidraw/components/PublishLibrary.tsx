@@ -1,108 +1,19 @@
-import { exportToCanvas, exportToSvg } from "@excalidraw/utils/export";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { exportToSvg } from "@excalidraw/utils/export";
+import { useEffect, useRef, useState } from "react";
 
-import {
-  EDITOR_LS_KEYS,
-  EXPORT_DATA_TYPES,
-  MIME_TYPES,
-  VERSIONS,
-  chunk,
-  getExportSource,
-} from "@excalidraw/common";
-
-import { EditorLocalStorage } from "../data/EditorLocalStorage";
-import { canvasToBlob, resizeImageFile } from "../data/blob";
+import { getDefaultLibraryItemName } from "../data/libraryItemNames";
 import { t } from "../i18n";
 
+import ConfirmDialog from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import DialogActionButton from "./DialogActionButton";
 import { ToolButton } from "./ToolButton";
-import Trans from "./Trans";
 import { CloseIcon } from "./icons";
 
 import "./PublishLibrary.scss";
 
 import type { ReactNode } from "react";
-import type { ExportedLibraryData } from "../data/types";
 import type { LibraryItems, LibraryItem, UIAppState } from "../types";
-
-interface PublishLibraryDataParams {
-  authorName: string;
-  githubHandle: string;
-  name: string;
-  description: string;
-  twitterHandle: string;
-  website: string;
-}
-
-const generatePreviewImage = async (libraryItems: LibraryItems) => {
-  const MAX_ITEMS_PER_ROW = 6;
-  const BOX_SIZE = 128;
-  const BOX_PADDING = Math.round(BOX_SIZE / 16);
-  const BORDER_WIDTH = Math.max(Math.round(BOX_SIZE / 64), 2);
-
-  const rows = chunk(libraryItems, MAX_ITEMS_PER_ROW);
-
-  const canvas = document.createElement("canvas");
-
-  canvas.width =
-    rows[0].length * BOX_SIZE +
-    (rows[0].length + 1) * (BOX_PADDING * 2) -
-    BOX_PADDING * 2;
-  canvas.height =
-    rows.length * BOX_SIZE +
-    (rows.length + 1) * (BOX_PADDING * 2) -
-    BOX_PADDING * 2;
-
-  const ctx = canvas.getContext("2d")!;
-
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // draw items
-  // ---------------------------------------------------------------------------
-  for (const [index, item] of libraryItems.entries()) {
-    const itemCanvas = await exportToCanvas({
-      elements: item.elements,
-      files: null,
-      maxWidthOrHeight: BOX_SIZE,
-    });
-
-    const { width, height } = itemCanvas;
-
-    // draw item
-    // -------------------------------------------------------------------------
-    const rowOffset =
-      Math.floor(index / MAX_ITEMS_PER_ROW) * (BOX_SIZE + BOX_PADDING * 2);
-    const colOffset =
-      (index % MAX_ITEMS_PER_ROW) * (BOX_SIZE + BOX_PADDING * 2);
-
-    ctx.drawImage(
-      itemCanvas,
-      colOffset + (BOX_SIZE - width) / 2 + BOX_PADDING,
-      rowOffset + (BOX_SIZE - height) / 2 + BOX_PADDING,
-    );
-
-    // draw item border
-    // -------------------------------------------------------------------------
-    ctx.lineWidth = BORDER_WIDTH;
-    ctx.strokeStyle = "#ced4da";
-    ctx.strokeRect(
-      colOffset + BOX_PADDING / 2,
-      rowOffset + BOX_PADDING / 2,
-      BOX_SIZE + BOX_PADDING,
-      BOX_SIZE + BOX_PADDING,
-    );
-  }
-
-  return await resizeImageFile(
-    new File([await canvasToBlob(canvas)], "preview", { type: MIME_TYPES.png }),
-    {
-      outputType: MIME_TYPES.jpg,
-      maxWidthOrHeight: 5000,
-    },
-  );
-};
 
 const SingleLibraryItem = ({
   libItem,
@@ -142,11 +53,6 @@ const SingleLibraryItem = ({
 
   return (
     <div className="single-library-item">
-      {libItem.status === "published" && (
-        <span className="single-library-item-status">
-          {t("labels.statusPublished")}
-        </span>
-      )}
       <div ref={svgRef} className="single-library-item__svg" />
       <ToolButton
         aria-label={t("buttons.remove")}
@@ -184,7 +90,13 @@ const SingleLibraryItem = ({
           <input
             type="text"
             ref={inputRef}
-            style={{ width: "80%", padding: "0.2rem" }}
+            // RD-653: room for default names like "elementos_grupo_12"
+            style={{
+              width: "8.2rem",
+              padding: "0.2rem",
+              fontSize: "0.8rem",
+              boxSizing: "border-box",
+            }}
             defaultValue={libItem.name}
             placeholder={t("publishDialog.itemName")}
             onChange={(event) => {
@@ -198,146 +110,53 @@ const SingleLibraryItem = ({
   );
 };
 
+/** RD-653: start every unnamed item with its default name (rectangulo_1…) */
+const withDefaultNames = (
+  items: LibraryItems,
+  allLibraryItems: LibraryItems,
+): LibraryItems => {
+  let known = allLibraryItems;
+  return items.map((item) => {
+    if (item.name?.trim()) {
+      return { ...item };
+    }
+    const named = {
+      ...item,
+      name: getDefaultLibraryItemName(item.elements, known),
+    };
+    known = [...known, named];
+    return named;
+  });
+};
+
+/**
+ * RD-653: rename the selected library items. Publishing to the original
+ * Excalidraw's public libraries was removed: this app has its own library.
+ */
 const PublishLibrary = ({
   onClose,
   libraryItems,
+  allLibraryItems = libraryItems,
   appState,
-  onSuccess,
-  onError,
   updateItemsInStorage,
   onRemove,
 }: {
   onClose: () => void;
   libraryItems: LibraryItems;
+  /** the whole library, to number the default names */
+  allLibraryItems?: LibraryItems;
   appState: UIAppState;
-  onSuccess: (data: {
-    url: string;
-    authorName: string;
-    items: LibraryItems;
-  }) => void;
-
-  onError: (error: Error) => void;
   updateItemsInStorage: (items: LibraryItems) => void;
   onRemove: (id: string) => void;
 }) => {
-  const [libraryData, setLibraryData] = useState<PublishLibraryDataParams>({
-    authorName: "",
-    githubHandle: "",
-    name: "",
-    description: "",
-    twitterHandle: "",
-    website: "",
-  });
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    const data = EditorLocalStorage.get<PublishLibraryDataParams>(
-      EDITOR_LS_KEYS.PUBLISH_LIBRARY,
-    );
-    if (data) {
-      setLibraryData(data);
-    }
-  }, []);
-
-  const [clonedLibItems, setClonedLibItems] = useState<LibraryItems>(
-    libraryItems.slice(),
+  const [clonedLibItems, setClonedLibItems] = useState<LibraryItems>(() =>
+    withDefaultNames(libraryItems, allLibraryItems),
   );
+  const [showRenameConfirm, setShowRenameConfirm] = useState(false);
 
   useEffect(() => {
-    setClonedLibItems(libraryItems.slice());
-  }, [libraryItems]);
-
-  const onInputChange = (event: any) => {
-    setLibraryData({
-      ...libraryData,
-      [event.target.name]: event.target.value,
-    });
-  };
-
-  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setIsSubmitting(true);
-    const erroredLibItems: LibraryItem[] = [];
-    let isError = false;
-    clonedLibItems.forEach((libItem) => {
-      let error = "";
-      if (!libItem.name) {
-        error = t("publishDialog.errors.required");
-        isError = true;
-      }
-      erroredLibItems.push({ ...libItem, error });
-    });
-
-    if (isError) {
-      setClonedLibItems(erroredLibItems);
-      setIsSubmitting(false);
-      return;
-    }
-
-    const previewImage = await generatePreviewImage(clonedLibItems);
-
-    const libContent: ExportedLibraryData = {
-      type: EXPORT_DATA_TYPES.excalidrawLibrary,
-      version: VERSIONS.excalidrawLibrary,
-      source: getExportSource(),
-      libraryItems: clonedLibItems,
-    };
-    const content = JSON.stringify(libContent, null, 2);
-    const lib = new Blob([content], { type: "application/json" });
-
-    const formData = new FormData();
-    formData.append("excalidrawLib", lib);
-    formData.append("previewImage", previewImage);
-    formData.append("previewImageType", previewImage.type);
-    formData.append("title", libraryData.name);
-    formData.append("authorName", libraryData.authorName);
-    formData.append("githubHandle", libraryData.githubHandle);
-    formData.append("name", libraryData.name);
-    formData.append("description", libraryData.description);
-    formData.append("twitterHandle", libraryData.twitterHandle);
-    formData.append("website", libraryData.website);
-
-    fetch(`${import.meta.env.VITE_APP_LIBRARY_BACKEND}/submit`, {
-      method: "post",
-      body: formData,
-    })
-      .then(
-        (response) => {
-          if (response.ok) {
-            return response.json().then(({ url }) => {
-              // flush data from local storage
-              EditorLocalStorage.delete(EDITOR_LS_KEYS.PUBLISH_LIBRARY);
-              onSuccess({
-                url,
-                authorName: libraryData.authorName,
-                items: clonedLibItems,
-              });
-            });
-          }
-          return response
-            .json()
-            .catch(() => {
-              throw new Error(response.statusText || "something went wrong");
-            })
-            .then((error) => {
-              throw new Error(
-                error.message || response.statusText || "something went wrong",
-              );
-            });
-        },
-        (err) => {
-          console.error(err);
-          onError(err);
-          setIsSubmitting(false);
-        },
-      )
-      .catch((err) => {
-        console.error(err);
-        onError(err);
-        setIsSubmitting(false);
-      });
-  };
+    setClonedLibItems(withDefaultNames(libraryItems, allLibraryItems));
+  }, [libraryItems, allLibraryItems]);
 
   const renderLibraryItems = () => {
     const items: ReactNode[] = [];
@@ -349,9 +168,12 @@ const PublishLibrary = ({
             appState={appState}
             index={index}
             onChange={(val, index) => {
-              const items = clonedLibItems.slice();
-              items[index].name = val;
-              setClonedLibItems(items);
+              // don't mutate the library's own items: "Cerrar" discards
+              setClonedLibItems((items) =>
+                items.map((item, i) =>
+                  i === index ? { ...item, name: val, error: undefined } : item,
+                ),
+              );
             }}
             onRemove={onRemove}
           />
@@ -361,154 +183,67 @@ const PublishLibrary = ({
     return <div className="selected-library-items">{items}</div>;
   };
 
-  const onDialogClose = useCallback(() => {
-    updateItemsInStorage(clonedLibItems);
-    EditorLocalStorage.set(EDITOR_LS_KEYS.PUBLISH_LIBRARY, libraryData);
+  // names are saved only after confirming
+  const onSaveNames = () => {
+    const errored = clonedLibItems.map((item) => ({
+      ...item,
+      error: item.name?.trim() ? undefined : t("publishDialog.errors.required"),
+    }));
+    if (errored.some((item) => item.error)) {
+      setClonedLibItems(errored);
+      return;
+    }
+    setShowRenameConfirm(true);
+  };
+
+  const onConfirmSaveNames = () => {
+    setShowRenameConfirm(false);
+    updateItemsInStorage(
+      clonedLibItems.map(({ error, ...item }) => ({
+        ...item,
+        name: item.name?.trim(),
+      })),
+    );
     onClose();
-  }, [clonedLibItems, onClose, updateItemsInStorage, libraryData]);
-
-  const shouldRenderForm = !!libraryItems.length;
-
-  const containsPublishedItems = libraryItems.some(
-    (item) => item.status === "published",
-  );
+  };
 
   return (
     <Dialog
-      onCloseRequest={onDialogClose}
+      onCloseRequest={onClose}
       title={t("publishDialog.title")}
       className="publish-library"
     >
-      {shouldRenderForm ? (
-        <form onSubmit={onSubmit}>
-          <div className="publish-library-note">
-            <Trans
-              i18nKey="publishDialog.noteDescription"
-              link={(el) => <span>{el}</span>}
-            />
-          </div>
-          <span className="publish-library-note">
-            <Trans
-              i18nKey="publishDialog.noteGuidelines"
-              link={(el) => <span>{el}</span>}
-            />
-          </span>
-
-          <div className="publish-library-note">
-            {t("publishDialog.noteItems")}
-          </div>
-          {containsPublishedItems && (
-            <span className="publish-library-note publish-library-warning">
-              {t("publishDialog.republishWarning")}
-            </span>
-          )}
+      {libraryItems.length ? (
+        <>
           {renderLibraryItems()}
-          <div className="publish-library__fields">
-            <label>
-              <div>
-                <span>{t("publishDialog.libraryName")}</span>
-                <span aria-hidden="true" className="required">
-                  *
-                </span>
-              </div>
-              <input
-                type="text"
-                name="name"
-                required
-                value={libraryData.name}
-                onChange={onInputChange}
-                placeholder={t("publishDialog.placeholder.libraryName")}
-              />
-            </label>
-            <label style={{ alignItems: "flex-start" }}>
-              <div>
-                <span>{t("publishDialog.libraryDesc")}</span>
-                <span aria-hidden="true" className="required">
-                  *
-                </span>
-              </div>
-              <textarea
-                name="description"
-                rows={4}
-                required
-                value={libraryData.description}
-                onChange={onInputChange}
-                placeholder={t("publishDialog.placeholder.libraryDesc")}
-              />
-            </label>
-            <label>
-              <div>
-                <span>{t("publishDialog.authorName")}</span>
-                <span aria-hidden="true" className="required">
-                  *
-                </span>
-              </div>
-              <input
-                type="text"
-                name="authorName"
-                required
-                value={libraryData.authorName}
-                onChange={onInputChange}
-                placeholder={t("publishDialog.placeholder.authorName")}
-              />
-            </label>
-            <label>
-              <span>{t("publishDialog.githubUsername")}</span>
-              <input
-                type="text"
-                name="githubHandle"
-                value={libraryData.githubHandle}
-                onChange={onInputChange}
-                placeholder={t("publishDialog.placeholder.githubHandle")}
-              />
-            </label>
-            <label>
-              <span>{t("publishDialog.twitterUsername")}</span>
-              <input
-                type="text"
-                name="twitterHandle"
-                value={libraryData.twitterHandle}
-                onChange={onInputChange}
-                placeholder={t("publishDialog.placeholder.twitterHandle")}
-              />
-            </label>
-            <label>
-              <span>{t("publishDialog.website")}</span>
-              <input
-                type="text"
-                name="website"
-                pattern="https?://.+"
-                title={t("publishDialog.errors.website")}
-                value={libraryData.website}
-                onChange={onInputChange}
-                placeholder={t("publishDialog.placeholder.website")}
-              />
-            </label>
-            <span className="publish-library-note">
-              <Trans
-                i18nKey="publishDialog.noteLicense"
-                link={(el) => <span>{el}</span>}
-              />
-            </span>
-          </div>
           <div className="publish-library__buttons">
             <DialogActionButton
-              label={t("buttons.saveLibNames")}
-              onClick={onDialogClose}
+              label={t("buttons.close")}
+              onClick={onClose}
               data-testid="cancel-clear-canvas-button"
             />
             <DialogActionButton
-              type="submit"
-              label={t("buttons.submit")}
+              label={t("buttons.saveLibNames")}
               actionType="primary"
-              isLoading={isSubmitting}
+              onClick={onSaveNames}
+              data-testid="save-library-names-button"
             />
           </div>
-        </form>
+        </>
       ) : (
         <p style={{ padding: "1em", textAlign: "center", fontWeight: 500 }}>
           {t("publishDialog.atleastOneLibItem")}
         </p>
+      )}
+      {showRenameConfirm && (
+        <ConfirmDialog
+          title={t("publishDialog.confirmRenameTitle")}
+          confirmActionType="primary"
+          onConfirm={onConfirmSaveNames}
+          onCancel={() => setShowRenameConfirm(false)}
+        >
+          <p>{t("publishDialog.confirmRename")}</p>
+        </ConfirmDialog>
       )}
     </Dialog>
   );

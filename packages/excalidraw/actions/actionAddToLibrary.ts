@@ -3,6 +3,8 @@ import { deepCopyElement } from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/element";
 
+import { isAlreadyInPersonalLibrary } from "../data/libraryDuplicates";
+import { getDefaultLibraryItemName } from "../data/libraryItemNames";
 import { t } from "../i18n";
 
 import { register } from "./register";
@@ -31,23 +33,38 @@ export const actionAddToLibrary = register({
 
     return app.library
       .getLatestLibrary()
-      .then((items) => {
-        return app.library.setLibrary([
+      .then(async (items) => {
+        // already there (e.g. inserted from it and selected again): adding
+        // it again only made copies (RD-585)
+        if (isAlreadyInPersonalLibrary(selectedElements, items)) {
+          return "alreadyInLibrary" as const;
+        }
+        const elements = selectedElements.map(deepCopyElement);
+        await app.library.setLibrary([
           {
             id: randomId(),
             status: "unpublished",
-            elements: selectedElements.map(deepCopyElement),
+            elements,
             created: Date.now(),
+            // RD-652
+            name: getDefaultLibraryItemName(elements, items),
           },
           ...items,
         ]);
+        return "added" as const;
       })
-      .then(() => {
+      .then((result) => {
         return {
           captureUpdate: CaptureUpdateAction.EVENTUALLY,
           appState: {
             ...appState,
-            toast: { message: t("toast.addedToLibrary") },
+            toast: {
+              message: t(
+                result === "added"
+                  ? "toast.addedToLibrary"
+                  : "toast.alreadyInLibrary",
+              ),
+            },
           },
         };
       })

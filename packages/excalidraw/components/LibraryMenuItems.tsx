@@ -12,7 +12,7 @@ import { duplicateElements } from "@excalidraw/element";
 
 import clsx from "clsx";
 
-import { deburr } from "../deburr";
+import { libraryItemMatchesSearch } from "../data/libraryItemNames";
 
 import { useLibraryCache } from "../hooks/useLibraryItemSvg";
 import { useScrollPosition } from "../hooks/useScrollPosition";
@@ -98,17 +98,14 @@ export default function LibraryMenuItems({
   const IS_SEARCHING = !IS_LIBRARY_EMPTY && !!searchInputValue.trim();
 
   const filteredItems = useMemo(() => {
-    const searchQuery = deburr(searchInputValue.trim().toLowerCase());
-    if (!searchQuery) {
+    if (!searchInputValue.trim()) {
       return [];
     }
 
-    return libraryItems.filter((item) => {
-      const itemName = item.name || "";
-      return (
-        itemName.trim() && deburr(itemName.toLowerCase()).includes(searchQuery)
-      );
-    });
+    // RD-652: by name or by the type of the elements (rectángulo, flecha…)
+    return libraryItems.filter((item) =>
+      libraryItemMatchesSearch(item, searchInputValue),
+    );
   }, [libraryItems, searchInputValue]);
 
   const unpublishedItems = useMemo(
@@ -341,7 +338,7 @@ export default function LibraryMenuItems({
               setSearchInputValue("");
             }}
           >
-            <kbd>esc</kbd> to clear
+            <kbd>esc</kbd> {t("library.search.escToClear")}
           </div>
         )}
       </div>

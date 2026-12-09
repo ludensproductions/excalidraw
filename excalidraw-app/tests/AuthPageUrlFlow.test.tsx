@@ -5,7 +5,15 @@ import type { AuthEmailFlowResult } from "../auth/authStore";
 
 const mocks = vi.hoisted(() => ({ flow: vi.fn() }));
 
-vi.mock("@excalidraw/excalidraw/i18n", () => ({ t: (key: string) => key }));
+vi.mock("@excalidraw/excalidraw/i18n", () => ({
+  t: (key: string) => key,
+  findTranslation: () => null,
+}));
+
+// it pulls in the real language list too
+vi.mock("../app-language/language-state", async () => ({
+  appLangCodeAtom: (await import("../app-jotai")).atom("en"),
+}));
 
 // it pulls in the real language list, which this i18n mock lacks
 vi.mock("../app-language/LanguageList", () => ({

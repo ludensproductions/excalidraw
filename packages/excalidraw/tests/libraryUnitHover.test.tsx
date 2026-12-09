@@ -47,4 +47,19 @@ describe("LibraryUnit hovers", () => {
     fireEvent.mouseLeave(unit);
     expect(container.querySelector(".library-unit__inserter")).toBeNull();
   });
+
+  // RD-652
+  it("library item shows its name in the hover", () => {
+    const { container } = render(
+      <LibraryUnit
+        id="item1"
+        elements={elements}
+        name="rectangle_3"
+        {...props}
+      />,
+    );
+    expect(
+      container.querySelector(".library-unit__dragger")!.getAttribute("title"),
+    ).toBe("rectangle_3 · Add to board");
+  });
 });

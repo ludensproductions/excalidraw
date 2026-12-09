@@ -82,6 +82,22 @@ import type { Action } from "../../actions/types";
 
 export { DEFAULT_CATEGORIES };
 
+const CATEGORY_LABEL_KEYS: Record<string, TranslationKeys> = {
+  [DEFAULT_CATEGORIES.app]: "commandPalette.categories.app",
+  [DEFAULT_CATEGORIES.export]: "commandPalette.categories.export",
+  [DEFAULT_CATEGORIES.tools]: "commandPalette.categories.tools",
+  [DEFAULT_CATEGORIES.editor]: "commandPalette.categories.editor",
+  [DEFAULT_CATEGORIES.elements]: "commandPalette.categories.elements",
+  [DEFAULT_CATEGORIES.links]: "commandPalette.categories.links",
+  [DEFAULT_CATEGORIES.library]: "commandPalette.categories.library",
+};
+
+/** categories are kept as stable ids; only their title is translated */
+const getCategoryLabel = (category: string) => {
+  const key = CATEGORY_LABEL_KEYS[category];
+  return key ? t(key) : category;
+};
+
 const lastUsedPaletteItem = atom<CommandPaletteItem | null>(null);
 
 const getCategoryOrder = (category: string) => {
@@ -507,6 +523,12 @@ function CommandPaletteInner({
         ...SHAPES.reduce((acc: CommandPaletteItem[], shape) => {
           const { value, icon, key, numericKey } = shape;
 
+          // the hand tool is already listed through `toggleHandTool`
+          // (see `toolCommands`)
+          if (value === "hand") {
+            return acc;
+          }
+
           if (
             appProps.UIOptions.tools?.[
               value as Extract<
@@ -896,7 +918,9 @@ function CommandPaletteInner({
           Object.keys(commandsByCategory).map((category, idx) => {
             return (
               <div className="command-category" key={category}>
-                <div className="command-category-title">{category}</div>
+                <div className="command-category-title">
+                  {getCategoryLabel(category)}
+                </div>
                 {commandsByCategory[category].map((command) => (
                   <CommandItem
                     key={command.label}

@@ -632,6 +632,9 @@ export interface ExcalidrawProps {
   ) => JSX.Element | null;
   langCode?: Language["code"];
   viewModeEnabled?: boolean;
+  /** in view mode, a click selects the element under the pointer (its
+   * whole group) instead of clearing the selection. Nothing can be edited. */
+  viewModeSelectionEnabled?: boolean;
   zenModeEnabled?: boolean;
   gridModeEnabled?: boolean;
   objectsSnapModeEnabled?: boolean;

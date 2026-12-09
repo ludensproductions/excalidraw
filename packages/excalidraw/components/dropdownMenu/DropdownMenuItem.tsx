@@ -50,7 +50,8 @@ const DropdownMenuItem = ({
         {...rest}
         value={value}
         className={getDropdownMenuItemClassName(className, selected)}
-        title={rest.title ?? rest["aria-label"]}
+        // the item text is already visible: no tooltip repeating it (RD-575)
+        title={rest.title}
       >
         <MenuItemContent icon={icon} shortcut={shortcut} badge={badge}>
           {children}

@@ -7803,10 +7803,56 @@ class App extends React.Component<AppProps, AppState> {
     } else if (this.state.viewModeEnabled) {
       this.setState({
         activeEmbeddable: null,
-        selectedElementIds: {},
+        ...this.getViewModeClickSelection(event, scenePointer),
       });
     }
   };
+
+  /**
+   * RD-596: read-only collaborators select elements (to reference them in a
+   * comment) without being able to edit them. A drag is a pan, not a click.
+   */
+  private getViewModeClickSelection(
+    event: React.PointerEvent<HTMLCanvasElement>,
+    scenePointer: { x: number; y: number },
+  ): Pick<AppState, "selectedElementIds" | "selectedGroupIds"> {
+    const down = this.lastPointerDownEvent;
+    const isClick =
+      !!down &&
+      down.button === POINTER_BUTTON.MAIN &&
+      Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) <
+        DRAGGING_THRESHOLD;
+    if (!this.props.viewModeSelectionEnabled || !isClick) {
+      return { selectedElementIds: {}, selectedGroupIds: {} };
+    }
+    const hitElement = this.getElementAtPosition(
+      scenePointer.x,
+      scenePointer.y,
+      { includeLockedElements: true },
+    );
+    if (!hitElement) {
+      return event.shiftKey
+        ? {
+            selectedElementIds: this.state.selectedElementIds,
+            selectedGroupIds: this.state.selectedGroupIds,
+          }
+        : { selectedElementIds: {}, selectedGroupIds: {} };
+    }
+    const elementId = isBoundToContainer(hitElement)
+      ? hitElement.containerId
+      : hitElement.id;
+    const selectedElementIds: Record<string, true> = event.shiftKey
+      ? { ...this.state.selectedElementIds, [elementId]: true }
+      : { [elementId]: true };
+    const { selectedElementIds: withGroups, selectedGroupIds } =
+      selectGroupsForSelectedElements(
+        { editingGroupId: null, selectedElementIds },
+        this.scene.getNonDeletedElements(),
+        this.state,
+        this,
+      );
+    return { selectedElementIds: withGroups, selectedGroupIds };
+  }
 
   private maybeOpenContextMenuAfterPointerDownOnTouchDevices = (
     event: React.PointerEvent<HTMLElement>,

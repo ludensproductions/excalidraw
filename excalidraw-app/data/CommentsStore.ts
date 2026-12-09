@@ -160,6 +160,24 @@ export const CommentsStore = {
     }
   },
 
+  /**
+   * Copies the shared board's comments into the board the caller keeps, with
+   * their authors, before the shared board (and its comments) is closed
+   * (RD-588). Comments already there aren't copied twice.
+   */
+  async copySharedToBoard(
+    sharedBoardId: string,
+    boardId: string,
+  ): Promise<void> {
+    const { error } = await supabase.rpc(
+      "copy_shared_board_comments_to_board",
+      { p_shared_board_id: sharedBoardId, p_board_id: boardId },
+    );
+    if (error) {
+      throwStoreError(error.message);
+    }
+  },
+
   async update(
     target: CommentTarget,
     id: string,

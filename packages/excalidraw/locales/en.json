@@ -203,9 +203,11 @@
       "inputPlaceholder": "Search library",
       "heading": "Library matches",
       "noResults": "No matching items found...",
-      "clearSearch": "Clear search"
+      "clearSearch": "Clear search",
+      "escToClear": "to clear"
     },
-    "importDialogDescription": "Excalidraw library files"
+    "importDialogDescription": "Excalidraw library files",
+    "groupDefaultName": "elements group"
   },
   "search": {
     "title": "Find on canvas",
@@ -249,11 +251,11 @@
     "exitZenMode": "Exit zen mode",
     "exitViewMode": "Exit view mode",
     "cancel": "Cancel",
-    "saveLibNames": "Save name(s) and exit",
+    "saveLibNames": "Save",
     "clear": "Clear",
     "remove": "Remove",
     "embed": "Toggle embedding",
-    "publishLibrary": "Rename or publish",
+    "publishLibrary": "Rename",
     "submit": "Submit",
     "confirm": "Confirm",
     "embeddableInteractionButton": "Click to interact",
@@ -488,7 +490,7 @@
     "title": "Clear canvas"
   },
   "publishDialog": {
-    "title": "Publish library",
+    "title": "Rename library items",
     "itemName": "Item name",
     "authorName": "Author name",
     "githubUsername": "Contact username",
@@ -513,7 +515,9 @@
     "noteLicense": "By submitting, you agree that the library may be shared internally under the organization's policies.",
     "noteItems": "Each library item must have its own name so it's filterable. The following library items will be included:",
     "atleastOneLibItem": "Please select at least one library item to get started",
-    "republishWarning": "Note: some of the selected items are marked as already published/submitted. You should only resubmit items when updating an existing library or submission."
+    "republishWarning": "Note: some of the selected items are marked as already published/submitted. You should only resubmit items when updating an existing library or submission.",
+    "confirmRenameTitle": "Rename library items",
+    "confirmRename": "Save the new names of the library items?"
   },
   "publishSuccessDialog": {
     "title": "Library submitted",
@@ -572,6 +576,7 @@
   },
   "toast": {
     "addedToLibrary": "Added to library",
+    "alreadyInLibrary": "Already in your library",
     "copyStyles": "Copied styles.",
     "copyToClipboard": "Copied to clipboard.",
     "copyToClipboardAsPng": "Copied {{exportSelection}} to clipboard as PNG\n({{exportColorScheme}})",
@@ -691,7 +696,16 @@
       "noMatch": "No matching commands..."
     },
     "itemNotAvailable": "Command is not available...",
-    "shortcutHint": "For Command palette, use {{shortcut}}"
+    "shortcutHint": "For Command palette, use {{shortcut}}",
+    "categories": {
+      "app": "App",
+      "export": "Export",
+      "tools": "Tools",
+      "editor": "Editor",
+      "elements": "Elements",
+      "links": "Links",
+      "library": "Library"
+    }
   },
   "keys": {
     "ctrl": "Ctrl",

@@ -45,7 +45,8 @@ const DropdownMenuItemLink = ({
         target="_blank"
         rel={`noopener ${rel}`}
         className={getDropdownMenuItemClassName(className, selected)}
-        title={rest.title ?? rest["aria-label"]}
+        // the item text is already visible: no tooltip repeating it (RD-575)
+        title={rest.title}
       >
         <MenuItemContent icon={icon} shortcut={shortcut}>
           {children}

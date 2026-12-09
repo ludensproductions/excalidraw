@@ -1,0 +1,1547 @@
+diff --git a/.tmp-rd641-backup/antes.patch b/.tmp-rd641-backup/antes.patch
+new file mode 100644
+index 000000000..4429d2ae9
+--- /dev/null
++++ b/.tmp-rd641-backup/antes.patch
+@@ -0,0 +1,105 @@
++diff --git a/packages/excalidraw/components/LibraryUnit.scss b/packages/excalidraw/components/LibraryUnit.scss
++index 286a00fc5..41bb69edf 100644
++--- a/packages/excalidraw/components/LibraryUnit.scss
+++++ b/packages/excalidraw/components/LibraryUnit.scss
++@@ -125,7 +125,6 @@
++ 
++   .library-unit__adder {
++     transform: scale(1);
++-    animation: library-unit__adder-animation 1s ease-in infinite;
++ 
++     position: absolute;
++     width: 1.5rem;
++@@ -147,7 +146,6 @@
++   }
++ 
++   .library-unit:active .library-unit__adder {
++-    animation: none;
++     transform: scale(0.8);
++   }
++ 
++@@ -155,20 +153,6 @@
++     cursor: pointer;
++   }
++ 
++-  @keyframes library-unit__adder-animation {
++-    0% {
++-      transform: scale(0.85);
++-    }
++-
++-    50% {
++-      transform: scale(1);
++-    }
++-
++-    100% {
++-      transform: scale(0.85);
++-    }
++-  }
++-
++   @keyframes library-unit__skeleton-opacity-animation {
++     0% {
++       opacity: 0;
++diff --git a/packages/excalidraw/components/LibraryUnit.tsx b/packages/excalidraw/components/LibraryUnit.tsx
++index 7d6a59952..b2df09217 100644
++--- a/packages/excalidraw/components/LibraryUnit.tsx
+++++ b/packages/excalidraw/components/LibraryUnit.tsx
++@@ -37,15 +37,16 @@ export const LibraryUnit = memo(
++ 
++     const [isHovered, setIsHovered] = useState(false);
++     const isMobile = useEditorInterface().formFactor === "phone";
++-    const adder = isPending && (
+++    // RD-641: the "+" shows on hover instead of blinking all the time
+++    const adder = isPending && (isHovered || isMobile) && (
++       <div className="library-unit__adder">{PlusIcon}</div>
++     );
++ 
++     return (
++       <div
++         className={clsx("library-unit", {
++-          "library-unit__active": elements,
++-          "library-unit--hover": elements && isHovered,
+++          "library-unit__active": elements || isPending,
+++          "library-unit--hover": (elements || isPending) && isHovered,
++           "library-unit--selected": selected,
++           "library-unit--skeleton": !svg,
++         })}
++diff --git a/packages/excalidraw/locales/en.json b/packages/excalidraw/locales/en.json
++index fa74c2c8a..979a05a5a 100644
++--- a/packages/excalidraw/locales/en.json
+++++ b/packages/excalidraw/locales/en.json
++@@ -276,6 +276,7 @@
++     "confirmAddLibrary": "This will add {{numShapes}} shape(s) to your library. Are you sure?",
++     "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
++     "sceneFileNotSupported": "This file type isn't supported. Only .excalidraw files up to {{max}} MB are allowed, like the ones created with \"Save to disk\".",
+++    "dropFileNotSupported": "This file type can't be added to the board. Only images (PNG, JPG, GIF, WebP, SVG, BMP, ICO or AVIF) up to {{maxImage}} MB and .excalidraw or .excalidrawlib files are allowed.",
++     "sceneFileTooBig": "The board is {{size}} MB and the maximum allowed is {{max}} MB. If it has very large images, remove or shrink them and save it to disk again.",
++     "cannotRestoreFromImage": "This image doesn't contain a board, so it can't be opened. To add it to your drawing, use the Image tool (4 MB max).",
++     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
++@@ -834,6 +835,7 @@
++     "savingBoard": "Saving board…",
++     "deletingBoard": "Deleting board…",
++     "openingBoard": "Opening board…",
+++    "redirecting": "Redirecting…",
++     "collaborationClosedTitle": "Collaboration closed",
++     "collaborationClosedText": "This collaboration no longer exists or was already closed by the owner.",
++     "collaborationUnreachableTitle": "Could not open the shared board",
++diff --git a/packages/excalidraw/locales/es-ES.json b/packages/excalidraw/locales/es-ES.json
++index 0f7017bc2..c3e71eb15 100644
++--- a/packages/excalidraw/locales/es-ES.json
+++++ b/packages/excalidraw/locales/es-ES.json
++@@ -276,6 +276,7 @@
++     "confirmAddLibrary": "Esto añadirá {{numShapes}} forma(s) a tu biblioteca. ¿Estás seguro?",
++     "imageDoesNotContainScene": "Esta imagen no parece contener datos de tablero. ¿Ha habilitado la inserción del tablero durante la exportación?",
++     "sceneFileNotSupported": "Este tipo de archivo no es compatible. Solo se admiten archivos .excalidraw de hasta {{max}} MB, como los que se generan con «Guardar en el disco».",
+++    "dropFileNotSupported": "Este tipo de archivo no se puede agregar al tablero. Solo se admiten imágenes (PNG, JPG, GIF, WebP, SVG, BMP, ICO o AVIF) de hasta {{maxImage}} MB y archivos .excalidraw o .excalidrawlib.",
++     "sceneFileTooBig": "El tablero pesa {{size}} MB y el máximo permitido es de {{max}} MB. Si tiene imágenes muy pesadas, quítalas o redúcelas y vuelve a guardarlo en el disco.",
++     "cannotRestoreFromImage": "Esta imagen no contiene un tablero, así que no se puede abrir. Para agregarla a tu dibujo, usa la herramienta Imagen (máximo 4 MB).",
++     "invalidSceneUrl": "No se ha podido importar el tablero desde la URL proporcionada. Está mal formada, o no contiene datos de Excalidraw JSON válidos.",
++@@ -834,6 +835,7 @@
++     "savingBoard": "Guardando tablero…",
++     "deletingBoard": "Eliminando tablero…",
++     "openingBoard": "Abriendo tablero…",
+++    "redirecting": "Redirigiendo…",
++     "collaborationClosedTitle": "Colaboración cerrada",
++     "collaborationClosedText": "Esta colaboración ya no existe o ya fue cerrada por el propietario.",
++     "collaborationUnreachableTitle": "No se pudo abrir el tablero compartido",
+diff --git a/README.md b/README.md
+index de158dbaf..8be0e704a 100644
+--- a/README.md
++++ b/README.md
+@@ -122,7 +122,12 @@ El botón **Discord** del inicio de sesión funciona una vez activado:
+ | 5 | `supabase/migrations/0005_readonly_member.sql` | Columna `read_only` en miembros + actualiza la función RPC |
+ | 6 | `supabase/migrations/0006_board_comments.sql` | Tabla `board_comments` + políticas |
+ 
+-Las migraciones nuevas de `supabase/migrations/` también se aplican solas: el servicio `migrate` corre en cada `docker compose up -d`, ejecuta las que falten y las registra en `public.schema_migrations`. Si una falla, se revierte y el frontend no se actualiza (ver `docker compose logs migrate`). Para respaldar la base antes, usa `bash scripts/update-prod.sh`.
++Una base nueva ya nace con todas las migraciones (`9999-app.sql`). Las que se agreguen después a `supabase/migrations/` se aplican a mano, con la base levantada:
++
++- **Local:** `yarn db:migrate` (corre `scripts/migrate.sh` dentro del contenedor `db`; no hace falta reiniciar nada).
++- **Producción:** `bash scripts/update-prod.sh`, que respalda la base, aplica las migraciones y solo entonces reconstruye el frontend. Si una migración falla, se revierte y el script se detiene sin publicar el frontend.
++
++Cada migración aplicada queda registrada en `public.schema_migrations`, así que correrlo de nuevo no repite nada.
+ 
+ > Las variables `VITE_APP_*` se hornean dentro del bundle en tiempo de **build**.  
+ > Si cambias alguna después de construir, debes reconstruir: `docker compose up -d --build`.
+diff --git a/docker-compose.yml b/docker-compose.yml
+index 327c16cbd..225f6a04f 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -12,6 +12,9 @@ services:
+       - ./docker/volumes/db/excalidraw-db-entrypoint.sh:/excalidraw-db-entrypoint.sh:ro
+       - ./docker/volumes/db/99-load-excalidraw.sql:/docker-entrypoint-initdb.d/init-scripts/99-load-excalidraw.sql:ro
+       - ./docker/volumes/db/init:/excalidraw-init:ro
++      # app migrations, applied with `yarn db:migrate` / scripts/update-prod.sh
++      - ./scripts/migrate.sh:/migrate.sh:ro
++      - ./supabase/migrations:/migrations:ro
+       - db-data:/var/lib/postgresql/data
+       - db-config:/etc/postgresql-custom
+     healthcheck:
+@@ -40,32 +43,6 @@ services:
+         "log_min_messages=fatal",
+       ]
+ 
+-  # --- App migrations ---
+-  # One-shot: on every `docker compose up` applies the supabase/migrations files
+-  # that have not run yet and exits.
+-  migrate:
+-    image: ${POSTGRES_IMAGE:-supabase/postgres:15.8.1.085}
+-    restart: "no"
+-    depends_on:
+-      db:
+-        condition: service_healthy
+-      # GoTrue's own migrations lock the same tables and would deadlock
+-      auth:
+-        condition: service_healthy
+-    volumes:
+-      - ./scripts/migrate.sh:/migrate.sh:ro
+-      - ./supabase/migrations:/migrations:ro
+-    environment:
+-      PGHOST: ${POSTGRES_HOST:-db}
+-      PGPORT: ${POSTGRES_PORT:-5432}
+-      PGUSER: postgres
+-      PGPASSWORD: ${POSTGRES_PASSWORD}
+-      PGDATABASE: ${POSTGRES_DB:-postgres}
+-    entrypoint: ["bash", "/migrate.sh"]
+-    # the image's own healthcheck expects a running server
+-    healthcheck:
+-      disable: true
+-
+   # --- Supavisor (connection pooler) ---
+   supavisor:
+     image: ${SUPAVISOR_IMAGE:-supabase/supavisor:2.9.5}
+@@ -426,8 +403,6 @@ services:
+         condition: service_healthy
+       excalidraw-room:
+         condition: service_healthy
+-      migrate:
+-        condition: service_completed_successfully
+ 
+   # --- Excalidraw Frontend ---
+   excalidraw:
+@@ -458,9 +433,6 @@ services:
+         condition: service_healthy
+       excalidraw-room:
+         condition: service_healthy
+-      # never publish a frontend newer than its database
+-      migrate:
+-        condition: service_completed_successfully
+     healthcheck:
+       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1"]
+       interval: 30s
+diff --git a/excalidraw-app/App.tsx b/excalidraw-app/App.tsx
+index ab0d9cad6..f7a6b0aa8 100644
+--- a/excalidraw-app/App.tsx
++++ b/excalidraw-app/App.tsx
+@@ -952,10 +952,10 @@ const ExcalidrawWrapper = () => {
+     [setShareDialogState],
+   );
+ 
+-  const navigateBackToDashboard = useCallback(async () => {
+-    await dashboardState.flushAutoSave();
+-    dashboardState.getOnBack()?.();
+-  }, []);
++  const navigateBackToDashboard = useCallback(
++    () => dashboardState.goBack(),
++    [],
++  );
+ 
+   // ---------------------------------------------------------------------------
+   // onExport — intercepts file save to wait for pending image loads
+diff --git a/excalidraw-app/collab/Collab.tsx b/excalidraw-app/collab/Collab.tsx
+index d40ec3195..97af4e00d 100644
+--- a/excalidraw-app/collab/Collab.tsx
++++ b/excalidraw-app/collab/Collab.tsx
+@@ -95,6 +95,7 @@ import {
+ } from "../data/localStorage";
+ import { resetBrowserStateVersions } from "../data/tabSync";
+ import { SharedBoardsStore } from "../data/SharedBoardsStore";
++import { CommentsStore } from "../data/CommentsStore";
+ import { getCurrentUser } from "../auth/authStore";
+ import { MemberAvatarsStore } from "../data/MemberAvatarsStore";
+ import { DrawingsStore } from "../data/DrawingsStore";
+@@ -1155,7 +1156,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
+         }
+       }
+     } else {
+-      await SharedBoardsStore.joinOrCreate({
++      const isPublished = await SharedBoardsStore.joinOrCreate({
+         roomId,
+         roomKey,
+         name: activeBoard?.name || t("app.sharedBoardName"),
+@@ -1165,6 +1166,21 @@ class Collab extends PureComponent<CollabProps, CollabState> {
+         return false;
+       });
+       if (activeBoard?.id) {
++        // the board's comments move along with it into the room (RD-646)
++        if (isPublished) {
++          await SharedBoardsStore.getByRoom(roomId, roomKey)
++            .then(
++              (sharedBoard) =>
++                sharedBoard &&
++                CommentsStore.copyBoardToShared(
++                  activeBoard.id!,
++                  sharedBoard.id,
++                ),
++            )
++            .catch((error) => {
++              console.error("Failed to copy board comments:", error);
++            });
++        }
+         DrawingsStore.setCollabLink(
+           activeBoard.id,
+           getCollaborationLink({ roomId, roomKey }),
+diff --git a/excalidraw-app/components/AppMainMenu.tsx b/excalidraw-app/components/AppMainMenu.tsx
+index a532f3444..0c915c95e 100644
+--- a/excalidraw-app/components/AppMainMenu.tsx
++++ b/excalidraw-app/components/AppMainMenu.tsx
+@@ -165,13 +165,7 @@ export const AppMainMenu: React.FC<{
+   return (
+     <MainMenu>
+       {permissions.home && (
+-        <MainMenu.Item
+-          icon={homeIcon}
+-          onSelect={async () => {
+-            await dashboardState.flushAutoSave();
+-            dashboardState.getOnBack()?.();
+-          }}
+-        >
++        <MainMenu.Item icon={homeIcon} onSelect={() => dashboardState.goBack()}>
+           {t("app.home")}
+         </MainMenu.Item>
+       )}
+diff --git a/excalidraw-app/dashboardState.ts b/excalidraw-app/dashboardState.ts
+index 49c25db3c..441c39c82 100644
+--- a/excalidraw-app/dashboardState.ts
++++ b/excalidraw-app/dashboardState.ts
+@@ -1,3 +1,7 @@
++import { t } from "@excalidraw/excalidraw/i18n";
++
++import { appDialog } from "./appDialog";
++
+ import type { DrawingRecord } from "./data/DrawingsStore";
+ 
+ let _onBack: (() => void) | null = null;
+@@ -28,6 +32,17 @@ export const dashboardState = {
+       }
+     }
+   },
++  /** back to the dashboard once the board is saved; the save can take a few
++   *  seconds, so a spinner shows the click did something (RD-642) */
++  async goBack(): Promise<void> {
++    if (!_onBack) {
++      return;
++    }
++    await appDialog.withLoading(t("app.redirecting"), () =>
++      this.flushAutoSave(),
++    );
++    _onBack?.();
++  },
+   setAutoSaveSuppressed(suppressed: boolean): void {
+     _autoSaveSuppressed = suppressed;
+   },
+diff --git a/excalidraw-app/data/CommentsStore.ts b/excalidraw-app/data/CommentsStore.ts
+index bbf8eb142..796d9cc8a 100644
+--- a/excalidraw-app/data/CommentsStore.ts
++++ b/excalidraw-app/data/CommentsStore.ts
+@@ -121,6 +121,45 @@ export const CommentsStore = {
+     return rowToComment(data, params.target.kind);
+   },
+ 
++  /**
++   * Copies a personal board's comments into the shared board created from it,
++   * keeping author and dates, so starting a collaboration doesn't hide them
++   * (RD-646). The personal board keeps its own copy.
++   */
++  async copyBoardToShared(
++    boardId: string,
++    sharedBoardId: string,
++  ): Promise<void> {
++    const { data, error } = await supabase
++      .from("board_comments")
++      .select("*")
++      .eq("board_id", boardId)
++      .order("created_at", { ascending: true });
++    if (error) {
++      throwStoreError(error.message);
++    }
++    if (!data?.length) {
++      return;
++    }
++
++    const { error: insertError } = await supabase
++      .from("shared_board_comments")
++      .insert(
++        data.map((row) => ({
++          shared_board_id: sharedBoardId,
++          owner_id: row.owner_id,
++          author_name: row.author_name,
++          body: row.body,
++          element_ids: row.element_ids ?? [],
++          created_at: row.created_at,
++          updated_at: row.updated_at,
++        })),
++      );
++    if (insertError) {
++      throwStoreError(insertError.message);
++    }
++  },
++
+   async update(
+     target: CommentTarget,
+     id: string,
+diff --git a/excalidraw-app/data/FileManager.ts b/excalidraw-app/data/FileManager.ts
+index afce5f0a1..47d0ba32d 100644
+--- a/excalidraw-app/data/FileManager.ts
++++ b/excalidraw-app/data/FileManager.ts
+@@ -38,6 +38,14 @@ export class FileManager {
+     FileVersion
+   >();
+ 
++  /** files too big to upload: retrying on every scene change failed the same
++   *  way and reopened the error dialog as soon as it was closed, locking the
++   *  board (RD-639) */
++  private rejectedFiles = new Map<
++    ExcalidrawImageElement["fileId"],
++    FileVersion
++  >();
++
+   private _getFiles;
+   private _saveFiles;
+   private _onFileStatusChange;
+@@ -113,7 +121,8 @@ export class FileManager {
+       if (
+         fileData &&
+         // NOTE if errored during save, won't retry due to this check
+-        !this.isFileSavedOrBeingSaved(fileData)
++        !this.isFileSavedOrBeingSaved(fileData) &&
++        this.rejectedFiles.get(element.fileId) !== this.getFileVersion(fileData)
+       ) {
+         addedFiles.set(element.fileId, files[element.fileId]);
+         this.savingFiles.set(element.fileId, this.getFileVersion(fileData));
+@@ -138,6 +147,14 @@ export class FileManager {
+         savedFiles,
+         erroredFiles,
+       };
++    } catch (error: any) {
++      if (error instanceof FileTooBigError) {
++        const fileData = addedFiles.get(error.fileId);
++        if (fileData) {
++          this.rejectedFiles.set(error.fileId, this.getFileVersion(fileData));
++        }
++      }
++      throw error;
+     } finally {
+       for (const [fileId] of addedFiles) {
+         this.savingFiles.delete(fileId);
+@@ -232,9 +249,31 @@ export class FileManager {
+     this.savedFiles.clear();
+     this.erroredFiles_fetch.clear();
+     this.erroredFiles_save.clear();
++    this.rejectedFiles.clear();
+   }
+ }
+ 
++export class FileTooBigError extends Error {
++  constructor(public fileId: FileId, maxBytes: number) {
++    super(
++      t("errors.fileTooBig", {
++        maxSize: `${Math.trunc(maxBytes / 1024 / 1024)}MB`,
++      }),
++    );
++  }
++}
++
++/** bytes of the file a dataURL encodes (base64 payload, or text as-is) */
++export const getDataURLByteSize = (dataURL: string) => {
++  const comma = dataURL.indexOf(",");
++  const payload = dataURL.slice(comma + 1);
++  if (!dataURL.slice(0, comma).endsWith(";base64")) {
++    return payload.length;
++  }
++  const padding = payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0;
++  return Math.floor((payload.length * 3) / 4) - padding;
++};
++
+ export const encodeFilesForUpload = async ({
+   files,
+   maxBytes,
+@@ -250,6 +289,13 @@ export const encodeFilesForUpload = async ({
+   }[] = [];
+ 
+   for (const [id, fileData] of files) {
++    // RD-639: the limit is on the image itself, as the editor checks it on
++    // insertion. Measuring the base64 dataURL (~33% bigger) rejected 3-4 MB
++    // images the editor had already accepted.
++    if (getDataURLByteSize(fileData.dataURL) > maxBytes) {
++      throw new FileTooBigError(id, maxBytes);
++    }
++
+     const buffer = new TextEncoder().encode(fileData.dataURL);
+ 
+     const encodedFile = await compressData<BinaryFileMetadata>(buffer, {
+@@ -262,14 +308,6 @@ export const encodeFilesForUpload = async ({
+       },
+     });
+ 
+-    if (buffer.byteLength > maxBytes) {
+-      throw new Error(
+-        t("errors.fileTooBig", {
+-          maxSize: `${Math.trunc(maxBytes / 1024 / 1024)}MB`,
+-        }),
+-      );
+-    }
+-
+     processedFiles.push({
+       id,
+       buffer: encodedFile,
+diff --git a/excalidraw-app/data/firebase.ts b/excalidraw-app/data/firebase.ts
+index f6edb6aa6..2624797f3 100644
+--- a/excalidraw-app/data/firebase.ts
++++ b/excalidraw-app/data/firebase.ts
+@@ -1,6 +1,7 @@
+ import { reconcileElements } from "@excalidraw/excalidraw";
+ import { MIME_TYPES, toBrandedType } from "@excalidraw/common";
+ import { decompressData } from "@excalidraw/excalidraw/data/encode";
++import { MAX_SCENE_FILE_SIZE_BYTES } from "@excalidraw/excalidraw/errors";
+ import {
+   encryptData,
+   decryptData,
+@@ -380,10 +381,13 @@ const generateShareLinkId = (): string => {
+ export const saveShareLinkToFirebase = async (
+   payload: Uint8Array,
+ ): Promise<
+-  { id: string } | { error: "TOO_BIG" } | { error: "FAILED"; message?: string }
++  | { id: string }
++  | { error: "TOO_BIG"; size: number }
++  | { error: "FAILED"; message?: string }
+ > => {
+-  if (payload.byteLength > 25_000_000) {
+-    return { error: "TOO_BIG" };
++  // same limit as opening a board from a file, so the UI can show it
++  if (payload.byteLength > MAX_SCENE_FILE_SIZE_BYTES) {
++    return { error: "TOO_BIG", size: payload.byteLength };
+   }
+   try {
+     const id = generateShareLinkId();
+diff --git a/excalidraw-app/data/index.ts b/excalidraw-app/data/index.ts
+index 97804d813..f6134073e 100644
+--- a/excalidraw-app/data/index.ts
++++ b/excalidraw-app/data/index.ts
+@@ -11,6 +11,10 @@ import { serializeAsJSON } from "@excalidraw/excalidraw/data/json";
+ import { isInvisiblySmallElement } from "@excalidraw/element";
+ import { isInitializedImageElement } from "@excalidraw/element";
+ import { t } from "@excalidraw/excalidraw/i18n";
++import {
++  formatMB,
++  MAX_SCENE_FILE_SIZE_BYTES,
++} from "@excalidraw/excalidraw/errors";
+ import { bytesToHexString } from "@excalidraw/common";
+ 
+ import type { UserIdleState } from "@excalidraw/common";
+@@ -339,7 +343,10 @@ export const exportToBackend = async (
+       if (result.error === "TOO_BIG") {
+         return {
+           url: null,
+-          errorMessage: t("alerts.couldNotCreateShareableLinkTooBig"),
++          errorMessage: t("alerts.couldNotCreateShareableLinkTooBig", {
++            size: formatMB(result.size),
++            max: formatMB(MAX_SCENE_FILE_SIZE_BYTES),
++          }),
+         };
+       }
+       return {
+diff --git a/excalidraw-app/share/ShareDialog.scss b/excalidraw-app/share/ShareDialog.scss
+index 780b38ccd..51f608a15 100644
+--- a/excalidraw-app/share/ShareDialog.scss
++++ b/excalidraw-app/share/ShareDialog.scss
+@@ -153,6 +153,13 @@
+         }
+       }
+ 
++      // size limits under the link description, quieter than the main text
++      &__note {
++        margin-top: -1rem;
++        font-size: 0.75rem;
++        color: var(--color-gray-60);
++      }
++
+       &__button {
+         display: flex;
+ 
+diff --git a/excalidraw-app/share/ShareDialog.tsx b/excalidraw-app/share/ShareDialog.tsx
+index 1450b1df7..80f91f732 100644
+--- a/excalidraw-app/share/ShareDialog.tsx
++++ b/excalidraw-app/share/ShareDialog.tsx
+@@ -12,11 +12,16 @@ import {
+ } from "@excalidraw/excalidraw/components/icons";
+ import { useUIAppState } from "@excalidraw/excalidraw/context/ui-appState";
+ import { useI18n } from "@excalidraw/excalidraw/i18n";
++import {
++  formatMB,
++  MAX_SCENE_FILE_SIZE_BYTES,
++} from "@excalidraw/excalidraw/errors";
+ import { getFrame } from "@excalidraw/common";
+ import clsx from "clsx";
+ import { useEffect, useRef, useState } from "react";
+ 
+ import { atom, useAtom, useAtomValue } from "../app-jotai";
++import { FILE_UPLOAD_MAX_BYTES } from "../app_constants";
+ import { appDialog } from "../appDialog";
+ import {
+   AUTH_FIELD_LIMITS,
+@@ -572,6 +577,12 @@ const ShareDialogPicker = (props: ShareDialogProps) => {
+           <div className="ShareDialog__picker__description">
+             {t("exportDialog.link_details")}
+           </div>
++          <div className="ShareDialog__picker__description ShareDialog__picker__note">
++            {t("exportDialog.link_maxSize", {
++              maxSize: formatMB(MAX_SCENE_FILE_SIZE_BYTES),
++              maxImageSize: formatMB(FILE_UPLOAD_MAX_BYTES),
++            })}
++          </div>
+ 
+           <div className="ShareDialog__picker__button">
+             <FilledButton
+diff --git a/excalidraw-app/tests/commentsCopy.test.ts b/excalidraw-app/tests/commentsCopy.test.ts
+new file mode 100644
+index 000000000..03a035052
+--- /dev/null
++++ b/excalidraw-app/tests/commentsCopy.test.ts
+@@ -0,0 +1,74 @@
++const commentsCopyMocks = vi.hoisted(() => ({
++  rows: [] as Record<string, unknown>[],
++  inserted: null as unknown,
++}));
++
++vi.mock("../errorMessages", () => ({
++  translateErrorMessage: (message: string) => message,
++}));
++
++vi.mock("../data/supabase", () => {
++  const select = {
++    eq: () => select,
++    order: () => Promise.resolve({ data: commentsCopyMocks.rows, error: null }),
++  };
++  return {
++    supabase: {
++      from: (table: string) => ({
++        select: () => select,
++        insert: (payload: unknown) => {
++          commentsCopyMocks.inserted = { table, payload };
++          return Promise.resolve({ error: null });
++        },
++      }),
++    },
++  };
++});
++
++const { CommentsStore } = await import("../data/CommentsStore");
++
++describe("comments when a board becomes collaborative (RD-646)", () => {
++  beforeEach(() => {
++    commentsCopyMocks.inserted = null;
++  });
++
++  it("copies the board's comments into the shared board", async () => {
++    commentsCopyMocks.rows = [
++      {
++        id: "c1",
++        board_id: "board-1",
++        owner_id: "user-1",
++        author_name: "Ana",
++        body: "Hola",
++        element_ids: ["el-1"],
++        created_at: "2026-12-01T10:00:00Z",
++        updated_at: "2026-12-01T11:00:00Z",
++      },
++    ];
++
++    await CommentsStore.copyBoardToShared("board-1", "shared-1");
++
++    expect(commentsCopyMocks.inserted).toEqual({
++      table: "shared_board_comments",
++      payload: [
++        {
++          shared_board_id: "shared-1",
++          owner_id: "user-1",
++          author_name: "Ana",
++          body: "Hola",
++          element_ids: ["el-1"],
++          created_at: "2026-12-01T10:00:00Z",
++          updated_at: "2026-12-01T11:00:00Z",
++        },
++      ],
++    });
++  });
++
++  it("does nothing when the board has no comments", async () => {
++    commentsCopyMocks.rows = [];
++    await CommentsStore.copyBoardToShared("board-1", "shared-1");
++    expect(commentsCopyMocks.inserted).toBeNull();
++  });
++});
++
++export {};
+diff --git a/excalidraw-app/tests/fileUpload.test.ts b/excalidraw-app/tests/fileUpload.test.ts
+new file mode 100644
+index 000000000..d25dc007f
+--- /dev/null
++++ b/excalidraw-app/tests/fileUpload.test.ts
+@@ -0,0 +1,71 @@
++import type { FileId } from "@excalidraw/element/types";
++import type { BinaryFileData, DataURL } from "@excalidraw/excalidraw/types";
++
++import {
++  FileManager,
++  FileTooBigError,
++  encodeFilesForUpload,
++  getDataURLByteSize,
++} from "../data/FileManager";
++
++const MB = 1024 * 1024;
++
++const pngOf = (id: string, bytes: number): BinaryFileData => ({
++  id: id as FileId,
++  mimeType: "image/png",
++  dataURL: `data:image/png;base64,${btoa("\0".repeat(bytes))}` as DataURL,
++  created: 1,
++});
++
++const imageElement = (fileId: string) =>
++  ({ type: "image", fileId, status: "pending", isDeleted: false } as any);
++
++// RD-639: an image over the limit locked a shared board with an error dialog
++describe("collab file upload", () => {
++  it("measures the image, not its base64 text", () => {
++    expect(getDataURLByteSize(pngOf("a", 3).dataURL)).toBe(3);
++    expect(getDataURLByteSize(pngOf("a", 1000).dataURL)).toBe(1000);
++  });
++
++  it("uploads a 3.5 MB image the editor accepted (its base64 is over 4 MB)", async () => {
++    const file = pngOf("ok", 3.5 * MB);
++    const files = await encodeFilesForUpload({
++      files: new Map([[file.id, file]]),
++      maxBytes: 4 * MB,
++      encryptionKey: "AAAAAAAAAAAAAAAAAAAAAA",
++    });
++    expect(files.map((f) => f.id)).toEqual(["ok"]);
++  });
++
++  it("rejects a too big image once instead of on every change", async () => {
++    const big = pngOf("big", 4 * MB + 1);
++    const small = pngOf("small", 10);
++    const saveFiles = vi.fn(async ({ addedFiles }) => {
++      await encodeFilesForUpload({
++        files: addedFiles,
++        maxBytes: 4 * MB,
++        encryptionKey: "AAAAAAAAAAAAAAAAAAAAAA",
++      });
++      return { savedFiles: addedFiles, erroredFiles: new Map() };
++    });
++    const manager = new FileManager({
++      getFiles: async () => ({ loadedFiles: [], erroredFiles: new Map() }),
++      saveFiles,
++    });
++    const elements = [imageElement("big"), imageElement("small")];
++    const files = { big, small };
++
++    await expect(manager.saveFiles({ elements, files })).rejects.toBeInstanceOf(
++      FileTooBigError,
++    );
++    // the next scene change uploads the other image and leaves the big one
++    await manager.saveFiles({ elements, files });
++
++    expect(saveFiles).toHaveBeenCalledTimes(2);
++    expect([...saveFiles.mock.calls[1][0].addedFiles.keys()]).toEqual([
++      "small",
++    ]);
++    expect(manager.isFileSaved("small" as FileId)).toBe(true);
++    expect(manager.isFileSaved("big" as FileId)).toBe(false);
++  });
++});
+diff --git a/package.json b/package.json
+index e7c6fe5e5..58d8e46f0 100644
+--- a/package.json
++++ b/package.json
+@@ -64,6 +64,7 @@
+     "start": "yarn --cwd ./excalidraw-app start",
+     "docker:up": "docker compose up -d --build",
+     "dev:backend": "docker compose up -d",
++    "db:migrate": "docker compose exec -T db bash /migrate.sh",
+     "dev:frontend": "yarn start",
+     "dev": "yarn dev:backend",
+     "docker:down": "docker compose down",
+diff --git a/packages/excalidraw/components/Actions.tsx b/packages/excalidraw/components/Actions.tsx
+index 8e7926622..08eccccef 100644
+--- a/packages/excalidraw/components/Actions.tsx
++++ b/packages/excalidraw/components/Actions.tsx
+@@ -35,6 +35,7 @@ import { alignActionsPredicate } from "../actions/actionAlign";
+ import { trackEvent } from "../analytics";
+ 
+ import { t } from "../i18n";
++import { formatMB } from "../errors";
+ import {
+   canChangeRoundness,
+   canHaveArrowheads,
+@@ -1090,6 +1091,13 @@ export const ShapesSwitcher = ({
+           }
+ 
+           const label = t(`toolBar.${value}`);
++          // tell the user the max image weight before they pick one
++          const maxSizeHint =
++            value === "image"
++              ? ` (${t("toolBar.imageMaxSize", {
++                  maxSize: formatMB(app.props.imageOptions.maxFileSizeBytes),
++                })})`
++              : "";
+           const letter =
+             key && capitalizeString(typeof key === "string" ? key : key[0]);
+           const shortcut = letter
+@@ -1141,7 +1149,7 @@ export const ShapesSwitcher = ({
+               icon={icon}
+               checked={activeTool.type === value}
+               name="editor-current-shape"
+-              title={`${capitalizeString(label)} — ${shortcut}`}
++              title={`${capitalizeString(label)}${maxSizeHint} — ${shortcut}`}
+               keyBindingLabel={keybindingLabel}
+               aria-label={capitalizeString(label)}
+               aria-keyshortcuts={shortcut}
+diff --git a/packages/excalidraw/components/App.tsx b/packages/excalidraw/components/App.tsx
+index e3dbc8f3b..3d6ec42d5 100644
+--- a/packages/excalidraw/components/App.tsx
++++ b/packages/excalidraw/components/App.tsx
+@@ -4170,6 +4170,7 @@ class App extends React.Component<AppProps, AppState> {
+ 
+       if (elements) {
+         this.scene.replaceAllElements(elements);
++        this.deselectLockedElements();
+       }
+ 
+       if (collaborators) {
+@@ -4178,6 +4179,43 @@ class App extends React.Component<AppProps, AppState> {
+     },
+   );
+ 
++  /**
++   * A collaborator can lock an element we have selected. Keeping it selected
++   * would still let us delete or edit it (RD-647), so drop it from the
++   * selection, as locking it ourselves does.
++   */
++  private deselectLockedElements = () => {
++    this.setState((prevState) => {
++      const elementsMap = this.scene.getNonDeletedElementsMap();
++      const selectedIds = Object.keys(prevState.selectedElementIds);
++      if (!selectedIds.some((id) => elementsMap.get(id)?.locked)) {
++        return null;
++      }
++      const nextSelectedElementIds: Record<ExcalidrawElement["id"], true> = {};
++      for (const id of selectedIds) {
++        if (!elementsMap.get(id)?.locked) {
++          nextSelectedElementIds[id] = true;
++        }
++      }
++      return {
++        ...selectGroupsForSelectedElements(
++          {
++            editingGroupId: prevState.editingGroupId,
++            selectedElementIds: nextSelectedElementIds,
++          },
++          this.scene.getNonDeletedElements(),
++          prevState,
++          this,
++        ),
++        selectedLinearElement: elementsMap.get(
++          prevState.selectedLinearElement?.elementId ?? "",
++        )?.locked
++          ? null
++          : prevState.selectedLinearElement,
++      };
++    });
++  };
++
+   public applyDeltas = (
+     deltas: StoreDelta[],
+     options?: ApplyToOptions,
+@@ -11731,6 +11769,18 @@ class App extends React.Component<AppProps, AppState> {
+ 
+     if (fileItems.length > 0) {
+       const { file, fileHandle } = fileItems[0];
++      // RD-638: a dropped PDF etc. was reported as "only .excalidraw is
++      // allowed" although images are accepted too
++      if (file?.name && !/\.excalidraw(lib)?$/i.test(file.name)) {
++        this.setState({
++          errorMessage: t("alerts.dropFileNotSupported", {
++            maxImage: Math.trunc(
++              this.props.imageOptions.maxFileSizeBytes / 1024 / 1024,
++            ),
++          }),
++        });
++        return;
++      }
+       if (file) {
+         // Attempt to parse an excalidraw/excalidrawlib file
+         await this.loadFileToCanvas(file, fileHandle);
+diff --git a/packages/excalidraw/components/LibraryMenu.tsx b/packages/excalidraw/components/LibraryMenu.tsx
+index b5d1022d5..01149a681 100644
+--- a/packages/excalidraw/components/LibraryMenu.tsx
++++ b/packages/excalidraw/components/LibraryMenu.tsx
+@@ -87,8 +87,10 @@ const LibraryMenuContent = memo(
+   }) => {
+     const [libraryItemsData] = useAtom(libraryItemsAtom);
+ 
++    // RD-640: images etc. can't be added, so don't offer the "+" slot
+     const pendingElements = useMemo(
+       () =>
++        hasLibraryDisabledElements(selectedElements) ||
+         isAlreadyInPersonalLibrary(
+           selectedElements,
+           libraryItemsData.libraryItems,
+@@ -237,6 +239,11 @@ export const isAlreadyInPersonalLibrary = (
+   );
+ };
+ 
++export const hasLibraryDisabledElements = (elements: LibraryItem["elements"]) =>
++  elements.some((element) =>
++    (LIBRARY_DISABLED_TYPES as ReadonlySet<string>).has(element.type),
++  );
++
+ const getPendingElements = (
+   elements: readonly NonDeletedExcalidrawElement[],
+   selectedElementIds: UIAppState["selectedElementIds"],
+diff --git a/packages/excalidraw/components/LibraryUnit.scss b/packages/excalidraw/components/LibraryUnit.scss
+index 286a00fc5..c3b891a3a 100644
+--- a/packages/excalidraw/components/LibraryUnit.scss
++++ b/packages/excalidraw/components/LibraryUnit.scss
+@@ -125,7 +125,6 @@
+ 
+   .library-unit__adder {
+     transform: scale(1);
+-    animation: library-unit__adder-animation 1s ease-in infinite;
+ 
+     position: absolute;
+     width: 1.5rem;
+@@ -146,8 +145,35 @@
+     }
+   }
+ 
++  // RD-641: "add to board" badge, distinct from the filled "+" of the
++  // pending item (add to library): outlined and in a corner.
++  .library-unit__inserter {
++    position: absolute;
++    left: 0.125rem;
++    bottom: 0.125rem;
++    width: 1.25rem;
++    height: 1.25rem;
++    box-sizing: border-box;
++    border-radius: var(--border-radius-md);
++    border: 1px solid var(--color-primary);
++    background-color: var(--island-bg-color);
++    color: var(--color-primary);
++
++    display: flex;
++    justify-content: center;
++    align-items: center;
++
++    pointer-events: none;
++
++    svg {
++      width: 0.875rem;
++      height: 0.875rem;
++      // points left, towards the board
++      transform: scaleX(-1);
++    }
++  }
++
+   .library-unit:active .library-unit__adder {
+-    animation: none;
+     transform: scale(0.8);
+   }
+ 
+@@ -155,20 +181,6 @@
+     cursor: pointer;
+   }
+ 
+-  @keyframes library-unit__adder-animation {
+-    0% {
+-      transform: scale(0.85);
+-    }
+-
+-    50% {
+-      transform: scale(1);
+-    }
+-
+-    100% {
+-      transform: scale(0.85);
+-    }
+-  }
+-
+   @keyframes library-unit__skeleton-opacity-animation {
+     0% {
+       opacity: 0;
+diff --git a/packages/excalidraw/components/LibraryUnit.tsx b/packages/excalidraw/components/LibraryUnit.tsx
+index 7d6a59952..04865c923 100644
+--- a/packages/excalidraw/components/LibraryUnit.tsx
++++ b/packages/excalidraw/components/LibraryUnit.tsx
+@@ -2,10 +2,11 @@ import clsx from "clsx";
+ import { memo, useRef, useState } from "react";
+ 
+ import { useLibraryItemSvg } from "../hooks/useLibraryItemSvg";
++import { t } from "../i18n";
+ 
+ import { useEditorInterface } from "./App";
+ import { CheckboxItem } from "./CheckboxItem";
+-import { PlusIcon } from "./icons";
++import { ArrowRightIcon, PlusIcon } from "./icons";
+ 
+ import "./LibraryUnit.scss";
+ 
+@@ -37,15 +38,26 @@ export const LibraryUnit = memo(
+ 
+     const [isHovered, setIsHovered] = useState(false);
+     const isMobile = useEditorInterface().formFactor === "phone";
+-    const adder = isPending && (
++    // RD-641: two different hovers. The pending item (selection on canvas)
++    // shows the "+" to add it to the library; an item already in the library
++    // shows an "insert" badge to add it to the board.
++    const adder = isPending && (isHovered || isMobile) && (
+       <div className="library-unit__adder">{PlusIcon}</div>
+     );
++    const inserter = !isPending && id && elements && isHovered && !isMobile && (
++      <div className="library-unit__inserter">{ArrowRightIcon}</div>
++    );
++    const hoverLabel = isPending
++      ? t("labels.addToLibrary")
++      : elements
++      ? t("labels.addToBoard")
++      : undefined;
+ 
+     return (
+       <div
+         className={clsx("library-unit", {
+-          "library-unit__active": elements,
+-          "library-unit--hover": elements && isHovered,
++          "library-unit__active": elements || isPending,
++          "library-unit--hover": (elements || isPending) && isHovered,
+           "library-unit--selected": selected,
+           "library-unit--skeleton": !svg,
+         })}
+@@ -57,6 +69,8 @@ export const LibraryUnit = memo(
+             "library-unit__pulse": !!isPending,
+           })}
+           ref={ref}
++          title={hoverLabel}
++          aria-label={hoverLabel}
+           draggable={!!elements}
+           onClick={
+             !!elements || !!isPending
+@@ -79,6 +93,7 @@ export const LibraryUnit = memo(
+           }}
+         />
+         {adder}
++        {inserter}
+         {id && elements && (isHovered || isMobile || selected) && (
+           <CheckboxItem
+             checked={selected}
+diff --git a/packages/excalidraw/components/MobileToolBar.tsx b/packages/excalidraw/components/MobileToolBar.tsx
+index ab9dad9d2..a78bae69b 100644
+--- a/packages/excalidraw/components/MobileToolBar.tsx
++++ b/packages/excalidraw/components/MobileToolBar.tsx
+@@ -6,6 +6,7 @@ import { KEYS, capitalizeString } from "@excalidraw/common";
+ import { trackEvent } from "../analytics";
+ 
+ import { t } from "../i18n";
++import { formatMB } from "../errors";
+ 
+ import { isHandToolActive } from "../appState";
+ 
+@@ -338,7 +339,10 @@ export const MobileToolBar = ({
+           icon={ImageIcon}
+           checked={activeTool.type === "image"}
+           name="editor-current-shape"
+-          title={`${capitalizeString(t("toolBar.image"))}`}
++          title={`${capitalizeString(t("toolBar.image"))} (${t(
++            "toolBar.imageMaxSize",
++            { maxSize: formatMB(app.props.imageOptions.maxFileSizeBytes) },
++          )})`}
+           aria-label={capitalizeString(t("toolBar.image"))}
+           data-testid="toolbar-image"
+           onChange={() => handleToolChange("image")}
+diff --git a/packages/excalidraw/errors.ts b/packages/excalidraw/errors.ts
+index 5373f11a1..622560f7c 100644
+--- a/packages/excalidraw/errors.ts
++++ b/packages/excalidraw/errors.ts
+@@ -66,7 +66,8 @@ export const assertSceneFile = (file: Blob, extensions: string[]) => {
+   }
+ };
+ 
+-const formatMB = (bytes: number) =>
++/** a size in bytes as MB, in the user's language (e.g. "23,8") */
++export const formatMB = (bytes: number) =>
+   new Intl.NumberFormat(getLanguage().code, {
+     maximumFractionDigits: 1,
+   }).format(bytes / 1024 / 1024);
+diff --git a/packages/excalidraw/locales/en.json b/packages/excalidraw/locales/en.json
+index fa74c2c8a..9a5b35b50 100644
+--- a/packages/excalidraw/locales/en.json
++++ b/packages/excalidraw/locales/en.json
+@@ -106,6 +106,7 @@
+     "collaborators": "Collaborators",
+     "toggleGrid": "Toggle grid",
+     "addToLibrary": "Add to library",
++    "addToBoard": "Add to board",
+     "removeFromLibrary": "Remove from library",
+     "libraryLoadingMessage": "Loading library…",
+     "libraries": "Browse libraries",
+@@ -261,7 +262,7 @@
+   "alerts": {
+     "clearReset": "This will clear the whole canvas. Are you sure?",
+     "couldNotCreateShareableLink": "Couldn't create shareable link.",
+-    "couldNotCreateShareableLinkTooBig": "Couldn't create shareable link: the scene is too big",
++    "couldNotCreateShareableLinkTooBig": "Couldn't create shareable link: the board is {{size}} MB and the maximum allowed is {{max}} MB.",
+     "couldNotLoadInvalidFile": "The file couldn't be opened: it's damaged or isn't a valid board. Only .excalidraw files are allowed, like the ones created with \"Save to disk\".",
+     "importBackendFailed": "Importing from backend failed.",
+     "cannotExportEmptyCanvas": "Cannot export empty canvas.",
+@@ -276,6 +277,7 @@
+     "confirmAddLibrary": "This will add {{numShapes}} shape(s) to your library. Are you sure?",
+     "imageDoesNotContainScene": "This image does not seem to contain any scene data. Have you enabled scene embedding during export?",
+     "sceneFileNotSupported": "This file type isn't supported. Only .excalidraw files up to {{max}} MB are allowed, like the ones created with \"Save to disk\".",
++    "dropFileNotSupported": "This file type can't be added to the board. Only images (PNG, JPG, GIF, WebP, SVG, BMP, ICO or AVIF) up to {{maxImage}} MB and .excalidraw or .excalidrawlib files are allowed.",
+     "sceneFileTooBig": "The board is {{size}} MB and the maximum allowed is {{max}} MB. If it has very large images, remove or shrink them and save it to disk again.",
+     "cannotRestoreFromImage": "This image doesn't contain a board, so it can't be opened. To add it to your drawing, use the Image tool (4 MB max).",
+     "invalidSceneUrl": "Couldn't import scene from the supplied URL. It's either malformed, or doesn't contain valid Excalidraw JSON data.",
+@@ -316,6 +318,7 @@
+     "selection": "Selection",
+     "lasso": "Lasso selection",
+     "image": "Insert image",
++    "imageMaxSize": "max. {{maxSize}} MB",
+     "rectangle": "Rectangle",
+     "diamond": "Diamond",
+     "ellipse": "Ellipse",
+@@ -445,6 +448,7 @@
+     "share_link_title": "Share link",
+     "link_field_label": "Link",
+     "link_details": "Export as a read-only link.",
++    "link_maxSize": "The board can weigh up to {{maxSize}} MB, not counting images; each image, up to {{maxImageSize}} MB.",
+     "link_button": "Create link"
+   },
+   "helpDialog": {
+@@ -834,6 +838,7 @@
+     "savingBoard": "Saving board…",
+     "deletingBoard": "Deleting board…",
+     "openingBoard": "Opening board…",
++    "redirecting": "Redirecting…",
+     "collaborationClosedTitle": "Collaboration closed",
+     "collaborationClosedText": "This collaboration no longer exists or was already closed by the owner.",
+     "collaborationUnreachableTitle": "Could not open the shared board",
+diff --git a/packages/excalidraw/locales/es-ES.json b/packages/excalidraw/locales/es-ES.json
+index 0f7017bc2..b2c9d9a7d 100644
+--- a/packages/excalidraw/locales/es-ES.json
++++ b/packages/excalidraw/locales/es-ES.json
+@@ -95,6 +95,7 @@
+     "collaborators": "Colaboradores",
+     "toggleGrid": "Alternar rejilla",
+     "addToLibrary": "Añadir a la biblioteca",
++    "addToBoard": "Agregar al tablero",
+     "removeFromLibrary": "Eliminar de la biblioteca",
+     "libraryLoadingMessage": "Cargando biblioteca…",
+     "libraries": "Explorar bibliotecas",
+@@ -261,7 +262,7 @@
+   "alerts": {
+     "clearReset": "Esto limpiará todo el lienzo. ¿Estás seguro?",
+     "couldNotCreateShareableLink": "No se pudo crear la copia.",
+-    "couldNotCreateShareableLinkTooBig": "No se pudo crear la copia: el tablero es demasiado grande",
++    "couldNotCreateShareableLinkTooBig": "No se pudo crear la copia: el tablero pesa {{size}} MB y el máximo permitido es de {{max}} MB.",
+     "couldNotLoadInvalidFile": "No se pudo abrir el archivo: está dañado o no es un tablero válido. Solo se admiten archivos .excalidraw, como los que se generan con «Guardar en el disco».",
+     "importBackendFailed": "La importación falló.",
+     "cannotExportEmptyCanvas": "No se puede exportar un lienzo vacío",
+@@ -276,6 +277,7 @@
+     "confirmAddLibrary": "Esto añadirá {{numShapes}} forma(s) a tu biblioteca. ¿Estás seguro?",
+     "imageDoesNotContainScene": "Esta imagen no parece contener datos de tablero. ¿Ha habilitado la inserción del tablero durante la exportación?",
+     "sceneFileNotSupported": "Este tipo de archivo no es compatible. Solo se admiten archivos .excalidraw de hasta {{max}} MB, como los que se generan con «Guardar en el disco».",
++    "dropFileNotSupported": "Este tipo de archivo no se puede agregar al tablero. Solo se admiten imágenes (PNG, JPG, GIF, WebP, SVG, BMP, ICO o AVIF) de hasta {{maxImage}} MB y archivos .excalidraw o .excalidrawlib.",
+     "sceneFileTooBig": "El tablero pesa {{size}} MB y el máximo permitido es de {{max}} MB. Si tiene imágenes muy pesadas, quítalas o redúcelas y vuelve a guardarlo en el disco.",
+     "cannotRestoreFromImage": "Esta imagen no contiene un tablero, así que no se puede abrir. Para agregarla a tu dibujo, usa la herramienta Imagen (máximo 4 MB).",
+     "invalidSceneUrl": "No se ha podido importar el tablero desde la URL proporcionada. Está mal formada, o no contiene datos de Excalidraw JSON válidos.",
+@@ -316,6 +318,7 @@
+     "selection": "Selección",
+     "lasso": "Lazo",
+     "image": "Insertar imagen",
++    "imageMaxSize": "máx. {{maxSize}} MB",
+     "rectangle": "Rectángulo",
+     "diamond": "Diamante",
+     "ellipse": "Elipse",
+@@ -441,6 +444,7 @@
+     "share_link_title": "Compartir enlace",
+     "link_field_label": "Enlace",
+     "link_details": "Crear un enlace para que otra persona duplique este tablero en su cuenta.",
++    "link_maxSize": "El tablero puede pesar hasta {{maxSize}} MB sin contar las imágenes; cada imagen, hasta {{maxImageSize}} MB.",
+     "link_button": "Crear enlace"
+   },
+   "helpDialog": {
+@@ -834,6 +838,7 @@
+     "savingBoard": "Guardando tablero…",
+     "deletingBoard": "Eliminando tablero…",
+     "openingBoard": "Abriendo tablero…",
++    "redirecting": "Redirigiendo…",
+     "collaborationClosedTitle": "Colaboración cerrada",
+     "collaborationClosedText": "Esta colaboración ya no existe o ya fue cerrada por el propietario.",
+     "collaborationUnreachableTitle": "No se pudo abrir el tablero compartido",
+diff --git a/packages/excalidraw/tests/elementLocking.test.tsx b/packages/excalidraw/tests/elementLocking.test.tsx
+index ba9cfd7c4..d0e4300b0 100644
+--- a/packages/excalidraw/tests/elementLocking.test.tsx
++++ b/packages/excalidraw/tests/elementLocking.test.tsx
+@@ -6,7 +6,7 @@ import { Excalidraw } from "../index";
+ 
+ import { API } from "../tests/helpers/api";
+ import { Keyboard, Pointer, UI } from "../tests/helpers/ui";
+-import { render, unmountComponent } from "../tests/test-utils";
++import { act, render, unmountComponent } from "../tests/test-utils";
+ 
+ import { getTextEditor } from "./queries/dom";
+ 
+@@ -388,3 +388,33 @@ describe("element locking", () => {
+     expect(h.state.editingTextElement?.id).toBe(h.elements[2].id);
+   });
+ });
++
++describe("element locked by a collaborator (RD-647)", () => {
++  beforeEach(async () => {
++    await render(<Excalidraw handleKeyboardGlobally={true} />);
++    API.setElements([]);
++  });
++
++  it("is deselected and can't be deleted", () => {
++    const rectangle = API.createElement({ type: "rectangle", width: 100 });
++    const other = API.createElement({ type: "rectangle", x: 200, width: 50 });
++    API.setElements([rectangle, other]);
++    API.setSelectedElements([rectangle, other]);
++
++    // the collaborator's update arrives with the element locked
++    act(() => {
++      h.app.updateScene({
++        elements: [{ ...rectangle, locked: true, version: 2 }, other],
++      });
++    });
++
++    expect(API.getSelectedElements().map((el) => el.id)).toEqual([other.id]);
++
++    Keyboard.keyPress(KEYS.DELETE);
++
++    expect(h.elements.find((el) => el.id === rectangle.id)?.isDeleted).toBe(
++      false,
++    );
++    expect(h.elements.find((el) => el.id === other.id)?.isDeleted).toBe(true);
++  });
++});
+diff --git a/packages/excalidraw/tests/image.test.tsx b/packages/excalidraw/tests/image.test.tsx
+index 0c9479185..909694bcf 100644
+--- a/packages/excalidraw/tests/image.test.tsx
++++ b/packages/excalidraw/tests/image.test.tsx
+@@ -173,4 +173,22 @@ describe("image insertion", () => {
+       );
+     });
+   });
++
++  // RD-638
++  it("explains which files can be dropped when one isn't supported", async () => {
++    await setupImageTest([DEER_IMAGE_DIMENSIONS]);
++
++    await API.drop([
++      {
++        kind: "file",
++        file: new File(["%PDF-1.4"], "doc.pdf", { type: "application/pdf" }),
++      },
++    ]);
++
++    await waitFor(() => {
++      expect(h.state.errorMessage).toBe(
++        "This file type can't be added to the board. Only images (PNG, JPG, GIF, WebP, SVG, BMP, ICO or AVIF) up to 4 MB and .excalidraw or .excalidrawlib files are allowed.",
++      );
++    });
++  });
+ });
+diff --git a/packages/excalidraw/tests/imageMaxSizeHint.test.tsx b/packages/excalidraw/tests/imageMaxSizeHint.test.tsx
+new file mode 100644
+index 000000000..28c545b5d
+--- /dev/null
++++ b/packages/excalidraw/tests/imageMaxSizeHint.test.tsx
+@@ -0,0 +1,26 @@
++import { Excalidraw } from "../index";
++
++import { render } from "./test-utils";
++
++// the image tool tells the user how heavy an image can be before they pick one
++describe("image tool max size hint", () => {
++  it("shows the default max image size in the tooltip", async () => {
++    const { container } = await render(<Excalidraw />);
++    const button = container
++      .querySelector("[data-testid='toolbar-image']")!
++      .closest("label") as HTMLElement;
++
++    expect(button.getAttribute("title")).toContain("(max. 4 MB)");
++  });
++
++  it("shows the host-configured max image size", async () => {
++    const { container } = await render(
++      <Excalidraw imageOptions={{ maxFileSizeBytes: 1024 * 1024 }} />,
++    );
++    const button = container
++      .querySelector("[data-testid='toolbar-image']")!
++      .closest("label") as HTMLElement;
++
++    expect(button.getAttribute("title")).toContain("(max. 1 MB)");
++  });
++});
+diff --git a/packages/excalidraw/tests/libraryUnitHover.test.tsx b/packages/excalidraw/tests/libraryUnitHover.test.tsx
+new file mode 100644
+index 000000000..76d365424
+--- /dev/null
++++ b/packages/excalidraw/tests/libraryUnitHover.test.tsx
+@@ -0,0 +1,50 @@
++import { fireEvent, render } from "@testing-library/react";
++import React from "react";
++
++import { LibraryUnit } from "../components/LibraryUnit";
++
++import { API } from "./helpers/api";
++
++import type { SvgCache } from "../hooks/useLibraryItemSvg";
++
++// RD-641: the pending item (add to library) and an item already in the
++// library (add to board) show different hovers.
++describe("LibraryUnit hovers", () => {
++  const elements = [API.createElement({ type: "rectangle" })];
++  const props = {
++    selected: false,
++    onClick: () => {},
++    onToggle: () => {},
++    onDrag: () => {},
++    svgCache: new Map() as SvgCache,
++  };
++
++  it("pending item shows the + and is labelled 'add to library'", () => {
++    const { container } = render(
++      <LibraryUnit id={null} elements={elements} isPending {...props} />,
++    );
++    const unit = container.querySelector(".library-unit")!;
++    fireEvent.mouseEnter(unit);
++    expect(container.querySelector(".library-unit__adder")).not.toBeNull();
++    expect(container.querySelector(".library-unit__inserter")).toBeNull();
++    expect(
++      container.querySelector(".library-unit__dragger")!.getAttribute("title"),
++    ).toBe("Add to library");
++  });
++
++  it("library item shows the 'add to board' badge only on hover", () => {
++    const { container } = render(
++      <LibraryUnit id="item1" elements={elements} {...props} />,
++    );
++    const unit = container.querySelector(".library-unit")!;
++    expect(container.querySelector(".library-unit__inserter")).toBeNull();
++    fireEvent.mouseEnter(unit);
++    expect(container.querySelector(".library-unit__inserter")).not.toBeNull();
++    expect(container.querySelector(".library-unit__adder")).toBeNull();
++    expect(
++      container.querySelector(".library-unit__dragger")!.getAttribute("title"),
++    ).toBe("Add to board");
++    fireEvent.mouseLeave(unit);
++    expect(container.querySelector(".library-unit__inserter")).toBeNull();
++  });
++});
+diff --git a/quitar-migrate.patch b/quitar-migrate.patch
+new file mode 100644
+index 000000000..a99c6dbbb
+--- /dev/null
++++ b/quitar-migrate.patch
+@@ -0,0 +1,161 @@
++diff --git a/README.md b/README.md
++index de158db..8be0e70 100644
++--- a/README.md
+++++ b/README.md
++@@ -122,7 +122,12 @@ El botón **Discord** del inicio de sesión funciona una vez activado:
++ | 5 | `supabase/migrations/0005_readonly_member.sql` | Columna `read_only` en miembros + actualiza la función RPC |
++ | 6 | `supabase/migrations/0006_board_comments.sql` | Tabla `board_comments` + políticas |
++ 
++-Las migraciones nuevas de `supabase/migrations/` también se aplican solas: el servicio `migrate` corre en cada `docker compose up -d`, ejecuta las que falten y las registra en `public.schema_migrations`. Si una falla, se revierte y el frontend no se actualiza (ver `docker compose logs migrate`). Para respaldar la base antes, usa `bash scripts/update-prod.sh`.
+++Una base nueva ya nace con todas las migraciones (`9999-app.sql`). Las que se agreguen después a `supabase/migrations/` se aplican a mano, con la base levantada:
+++
+++- **Local:** `yarn db:migrate` (corre `scripts/migrate.sh` dentro del contenedor `db`; no hace falta reiniciar nada).
+++- **Producción:** `bash scripts/update-prod.sh`, que respalda la base, aplica las migraciones y solo entonces reconstruye el frontend. Si una migración falla, se revierte y el script se detiene sin publicar el frontend.
+++
+++Cada migración aplicada queda registrada en `public.schema_migrations`, así que correrlo de nuevo no repite nada.
++ 
++ > Las variables `VITE_APP_*` se hornean dentro del bundle en tiempo de **build**.  
++ > Si cambias alguna después de construir, debes reconstruir: `docker compose up -d --build`.
++diff --git a/docker-compose.yml b/docker-compose.yml
++index 327c16c..225f6a0 100644
++--- a/docker-compose.yml
+++++ b/docker-compose.yml
++@@ -12,6 +12,9 @@ services:
++       - ./docker/volumes/db/excalidraw-db-entrypoint.sh:/excalidraw-db-entrypoint.sh:ro
++       - ./docker/volumes/db/99-load-excalidraw.sql:/docker-entrypoint-initdb.d/init-scripts/99-load-excalidraw.sql:ro
++       - ./docker/volumes/db/init:/excalidraw-init:ro
+++      # app migrations, applied with `yarn db:migrate` / scripts/update-prod.sh
+++      - ./scripts/migrate.sh:/migrate.sh:ro
+++      - ./supabase/migrations:/migrations:ro
++       - db-data:/var/lib/postgresql/data
++       - db-config:/etc/postgresql-custom
++     healthcheck:
++@@ -40,32 +43,6 @@ services:
++         "log_min_messages=fatal",
++       ]
++ 
++-  # --- App migrations ---
++-  # One-shot: on every `docker compose up` applies the supabase/migrations files
++-  # that have not run yet and exits.
++-  migrate:
++-    image: ${POSTGRES_IMAGE:-supabase/postgres:15.8.1.085}
++-    restart: "no"
++-    depends_on:
++-      db:
++-        condition: service_healthy
++-      # GoTrue's own migrations lock the same tables and would deadlock
++-      auth:
++-        condition: service_healthy
++-    volumes:
++-      - ./scripts/migrate.sh:/migrate.sh:ro
++-      - ./supabase/migrations:/migrations:ro
++-    environment:
++-      PGHOST: ${POSTGRES_HOST:-db}
++-      PGPORT: ${POSTGRES_PORT:-5432}
++-      PGUSER: postgres
++-      PGPASSWORD: ${POSTGRES_PASSWORD}
++-      PGDATABASE: ${POSTGRES_DB:-postgres}
++-    entrypoint: ["bash", "/migrate.sh"]
++-    # the image's own healthcheck expects a running server
++-    healthcheck:
++-      disable: true
++-
++   # --- Supavisor (connection pooler) ---
++   supavisor:
++     image: ${SUPAVISOR_IMAGE:-supabase/supavisor:2.9.5}
++@@ -426,8 +403,6 @@ services:
++         condition: service_healthy
++       excalidraw-room:
++         condition: service_healthy
++-      migrate:
++-        condition: service_completed_successfully
++ 
++   # --- Excalidraw Frontend ---
++   excalidraw:
++@@ -458,9 +433,6 @@ services:
++         condition: service_healthy
++       excalidraw-room:
++         condition: service_healthy
++-      # never publish a frontend newer than its database
++-      migrate:
++-        condition: service_completed_successfully
++     healthcheck:
++       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1"]
++       interval: 30s
++diff --git a/package.json b/package.json
++index e7c6fe5..58d8e46 100644
++--- a/package.json
+++++ b/package.json
++@@ -64,6 +64,7 @@
++     "start": "yarn --cwd ./excalidraw-app start",
++     "docker:up": "docker compose up -d --build",
++     "dev:backend": "docker compose up -d",
+++    "db:migrate": "docker compose exec -T db bash /migrate.sh",
++     "dev:frontend": "yarn start",
++     "dev": "yarn dev:backend",
++     "docker:down": "docker compose down",
++diff --git a/scripts/migrate.sh b/scripts/migrate.sh
++index 28084e7..502dc72 100644
++--- a/scripts/migrate.sh
+++++ b/scripts/migrate.sh
++@@ -1,20 +1,28 @@
++ #!/usr/bin/env bash
++ # Applies the supabase/migrations files that have not run yet. Runs inside the
++-# `migrate` service of docker-compose.yml on every `docker compose up`.
+++# `db` container, where docker-compose.yml mounts it with the migrations:
+++#   local:  yarn db:migrate   (docker compose exec -T db bash /migrate.sh)
+++#   prod:   bash scripts/update-prod.sh   (backup first, then this)
+++# A new database already gets every migration from 9999-app.sql; this is only
+++# needed when a migration file is added after the database was created.
++ #
++ # Each file runs in its own transaction and is recorded in
++-# public.schema_migrations; if one fails, it is rolled back, the service exits
++-# with an error and the frontend is not started.
+++# public.schema_migrations; if one fails, it is rolled back and the script
+++# exits with an error (update-prod.sh then stops before the frontend).
++ set -euo pipefail
++ 
+++# over TCP: a new database only accepts it once its init scripts are done
+++export PGHOST="${PGHOST:-127.0.0.1}"
+++export PGPORT="${PGPORT:-5432}"
+++export PGUSER="${PGUSER:-postgres}"
+++export PGPASSWORD="${PGPASSWORD:-${POSTGRES_PASSWORD:-}}"
+++export PGDATABASE="${PGDATABASE:-${POSTGRES_DB:-postgres}}"
++ MIGRATIONS_DIR="${MIGRATIONS_DIR:-/migrations}"
++ 
++ psql_db() {
++   psql -X -q -v ON_ERROR_STOP=1 "$@"
++ }
++ 
++-# a new database only accepts TCP once its init scripts are done; the db
++-# healthcheck passes before that, because it uses the unix socket
++ for attempt in $(seq 120); do
++   if pg_isready -q; then
++     break
++diff --git a/scripts/update-prod.sh b/scripts/update-prod.sh
++index 7666ca5..d9f8e08 100644
++--- a/scripts/update-prod.sh
+++++ b/scripts/update-prod.sh
++@@ -11,8 +11,8 @@
++ #                          (also gives that account the admin role)
++ #
++ # docker-entrypoint only runs 9999-app.sql when the database is created;
++-# migrations added later are applied by the `migrate` service (scripts/migrate.sh),
++-# which also runs on every `docker compose up`. This script adds the backup.
+++# migrations added later are applied here (scripts/migrate.sh, inside the db
+++# container), after the backup and before the frontend is rebuilt.
++ set -euo pipefail
++ 
++ cd "$(dirname "$0")/.."
++@@ -31,7 +31,10 @@ docker compose exec -T db pg_dump -U postgres -d "$DB_NAME" -Fc >"$backup"
++ echo "    $backup"
++ 
++ echo "==> 2/5 Migraciones"
++-docker compose run --rm -T --no-deps -e PGDATABASE="$DB_NAME" migrate
+++# recreates db only when its config changed (e.g. the migrate.sh mount) and
+++# drops the old one-shot `migrate` container
+++docker compose up -d --wait --remove-orphans db
+++docker compose exec -T -e PGDATABASE="$DB_NAME" db bash /migrate.sh
++ 
++ if [[ -n "${ADMIN_EMAIL:-}" ]]; then
++   echo "    rol admin para $ADMIN_EMAIL"
+diff --git a/scripts/migrate.sh b/scripts/migrate.sh
+index 28084e70c..502dc729f 100644
+--- a/scripts/migrate.sh
++++ b/scripts/migrate.sh
+@@ -1,20 +1,28 @@
+ #!/usr/bin/env bash
+ # Applies the supabase/migrations files that have not run yet. Runs inside the
+-# `migrate` service of docker-compose.yml on every `docker compose up`.
++# `db` container, where docker-compose.yml mounts it with the migrations:
++#   local:  yarn db:migrate   (docker compose exec -T db bash /migrate.sh)
++#   prod:   bash scripts/update-prod.sh   (backup first, then this)
++# A new database already gets every migration from 9999-app.sql; this is only
++# needed when a migration file is added after the database was created.
+ #
+ # Each file runs in its own transaction and is recorded in
+-# public.schema_migrations; if one fails, it is rolled back, the service exits
+-# with an error and the frontend is not started.
++# public.schema_migrations; if one fails, it is rolled back and the script
++# exits with an error (update-prod.sh then stops before the frontend).
+ set -euo pipefail
+ 
++# over TCP: a new database only accepts it once its init scripts are done
++export PGHOST="${PGHOST:-127.0.0.1}"
++export PGPORT="${PGPORT:-5432}"
++export PGUSER="${PGUSER:-postgres}"
++export PGPASSWORD="${PGPASSWORD:-${POSTGRES_PASSWORD:-}}"
++export PGDATABASE="${PGDATABASE:-${POSTGRES_DB:-postgres}}"
+ MIGRATIONS_DIR="${MIGRATIONS_DIR:-/migrations}"
+ 
+ psql_db() {
+   psql -X -q -v ON_ERROR_STOP=1 "$@"
+ }
+ 
+-# a new database only accepts TCP once its init scripts are done; the db
+-# healthcheck passes before that, because it uses the unix socket
+ for attempt in $(seq 120); do
+   if pg_isready -q; then
+     break
+diff --git a/scripts/update-prod.sh b/scripts/update-prod.sh
+index 7666ca58a..d9f8e08c3 100644
+--- a/scripts/update-prod.sh
++++ b/scripts/update-prod.sh
+@@ -11,8 +11,8 @@
+ #                          (also gives that account the admin role)
+ #
+ # docker-entrypoint only runs 9999-app.sql when the database is created;
+-# migrations added later are applied by the `migrate` service (scripts/migrate.sh),
+-# which also runs on every `docker compose up`. This script adds the backup.
++# migrations added later are applied here (scripts/migrate.sh, inside the db
++# container), after the backup and before the frontend is rebuilt.
+ set -euo pipefail
+ 
+ cd "$(dirname "$0")/.."
+@@ -31,7 +31,10 @@ docker compose exec -T db pg_dump -U postgres -d "$DB_NAME" -Fc >"$backup"
+ echo "    $backup"
+ 
+ echo "==> 2/5 Migraciones"
+-docker compose run --rm -T --no-deps -e PGDATABASE="$DB_NAME" migrate
++# recreates db only when its config changed (e.g. the migrate.sh mount) and
++# drops the old one-shot `migrate` container
++docker compose up -d --wait --remove-orphans db
++docker compose exec -T -e PGDATABASE="$DB_NAME" db bash /migrate.sh
+ 
+ if [[ -n "${ADMIN_EMAIL:-}" ]]; then
+   echo "    rol admin para $ADMIN_EMAIL"

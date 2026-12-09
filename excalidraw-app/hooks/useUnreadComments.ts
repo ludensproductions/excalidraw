@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { atom, useAtomValue, useSetAtom } from "../app-jotai";
 import { getCurrentUser } from "../auth/authStore";
-import { activeRoomLinkAtom } from "../collab/Collab";
+import { activeRoomLinkAtom, commentsChangedAtAtom } from "../collab/Collab";
 import { getCollaborationLinkData } from "../data";
 import { CommentsStore } from "../data/CommentsStore";
 import { SharedBoardsStore } from "../data/SharedBoardsStore";
@@ -11,7 +11,7 @@ import { SharedBoardsStore } from "../data/SharedBoardsStore";
 // user last had the comments panel open
 export const unreadCommentsAtom = atom(0);
 
-const POLL_MS = 10_000;
+const POLL_MS = 5_000;
 const SEEN_KEY = "excalidraw-comments-seen";
 
 const getSeen = (boardId: string): number | undefined => {
@@ -22,9 +22,18 @@ const getSeen = (boardId: string): number | undefined => {
   }
 };
 
-export const markCommentsSeen = (boardId: string, at = Date.now()) => {
+export const markCommentsSeen = (
+  boardId: string,
+  at = Date.now(),
+  opts?: { onlyForward?: boolean },
+) => {
   try {
     const seen = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}");
+    if (opts?.onlyForward && typeof seen[boardId] === "number") {
+      if (seen[boardId] >= at) {
+        return;
+      }
+    }
     seen[boardId] = at;
     localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
   } catch {
@@ -38,6 +47,8 @@ export const formatUnreadCount = (count: number) =>
 /** Polls the unread count while on a shared board; `isPanelOpen` resets it. */
 export const useUnreadComments = (isPanelOpen: boolean) => {
   const activeRoomLink = useAtomValue(activeRoomLinkAtom);
+  // another member just commented: check now, not at the next poll
+  const commentsChangedAt = useAtomValue(commentsChangedAtAtom);
   const setUnread = useSetAtom(unreadCommentsAtom);
 
   useEffect(() => {
@@ -61,9 +72,14 @@ export const useUnreadComments = (isPanelOpen: boolean) => {
         return;
       }
       const seen = getSeen(boardId);
-      if (isPanelOpen || seen === undefined) {
+      if (seen === undefined) {
         // first visit counts from now, not the whole history
         markCommentsSeen(boardId);
+        setUnread(0);
+        return;
+      }
+      if (isPanelOpen) {
+        // the panel marks as read the comments it shows (RD-570)
         setUnread(0);
         return;
       }
@@ -87,10 +103,6 @@ export const useUnreadComments = (isPanelOpen: boolean) => {
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
-      // closing the panel: what was on screen counts as read
-      if (isPanelOpen && boardId) {
-        markCommentsSeen(boardId);
-      }
     };
-  }, [activeRoomLink, isPanelOpen, setUnread]);
+  }, [activeRoomLink, isPanelOpen, setUnread, commentsChangedAt]);
 };

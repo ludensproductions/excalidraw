@@ -17,6 +17,7 @@ export const LibraryUnit = memo(
   ({
     id,
     elements,
+    name,
     isPending,
     onClick,
     selected,
@@ -26,6 +27,8 @@ export const LibraryUnit = memo(
   }: {
     id: LibraryItem["id"] | /** for pending item */ null;
     elements?: LibraryItem["elements"];
+    /** RD-652: shown in the hover tooltip */
+    name?: string;
     isPending?: boolean;
     onClick: (id: LibraryItem["id"] | null) => void;
     selected: boolean;
@@ -50,7 +53,9 @@ export const LibraryUnit = memo(
     const hoverLabel = isPending
       ? t("labels.addToLibrary")
       : elements
-      ? t("labels.addToBoard")
+      ? name
+        ? `${name} · ${t("labels.addToBoard")}`
+        : t("labels.addToBoard")
       : undefined;
 
     return (

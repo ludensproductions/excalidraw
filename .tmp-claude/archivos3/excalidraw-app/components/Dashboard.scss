@@ -1,0 +1,1139 @@
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  // html/body are overflow: hidden for the editor, so the dashboard has to be
+  // its own scroll container
+  height: 100%;
+  overflow-y: auto;
+  background: #f4f5f7;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0 2rem;
+    height: 60px;
+    background: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    // .dashboard is a scrolling flex column: without this, tabs with more
+    // content than the viewport squeeze the header
+    flex-shrink: 0;
+  }
+
+  // one row at every width; when space runs out the username ellipsizes
+  // first, then the tabs scroll
+  &__logo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: none;
+    // starts the tabs at the left edge of the content below (__main: 1200px
+    // centered, 2.5rem padding), minus header padding (2rem) and gap (1rem).
+    // Header and main share the scroll container, so 50% is half its width
+    width: calc(50% + 1.5rem - 600px);
+    min-width: max-content;
+
+    svg {
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+
+    span {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      letter-spacing: -0.02em;
+    }
+  }
+
+  &__tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  // tab icons only show on phones (RD-594)
+  &__tab-icon {
+    display: none;
+  }
+
+  &__tab {
+    padding: 0.4rem 1rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #6b7280;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+
+    &:hover {
+      background: #f3f4f6;
+      color: #1a1a2e;
+    }
+
+    &.active {
+      background: #ede9fe;
+      color: #6965db;
+      font-weight: 600;
+    }
+  }
+
+  &__user {
+    display: flex;
+    align-items: center;
+    position: relative;
+    gap: 0.75rem;
+    flex: 1 1 0;
+    justify-content: flex-end;
+    // avatar + gap: the avatar never shrinks away (auto would be the
+    // username's longest word)
+    min-width: 3rem;
+  }
+
+  &__username {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #374151;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 28rem;
+  }
+
+  &__avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: #ede9fe;
+    color: #6965db;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: box-shadow 0.15s;
+
+    svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    img {
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      object-fit: cover;
+    }
+
+    &:hover,
+    &[aria-expanded="true"] {
+      box-shadow: 0 0 0 3px rgba(105, 101, 219, 0.3);
+    }
+  }
+
+  &__user-menu {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 13rem;
+    padding: 0.35rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+
+    button {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: #374151;
+      font: inherit;
+      font-size: 0.875rem;
+      text-align: left;
+      white-space: nowrap;
+      cursor: pointer;
+
+      svg {
+        width: 0.9rem;
+        color: #6b7280;
+      }
+
+      &:hover {
+        background: #f3f4f6;
+      }
+    }
+
+    // language picker row (RD-595)
+    .dashboard__user-menu-language {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.35rem 0.75rem;
+
+      svg {
+        width: 0.9rem;
+        color: #6b7280;
+      }
+
+      select {
+        flex: 1;
+        padding: 0.3rem 0.4rem;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+    }
+
+    // separated from the rest, like the editor's main menu
+    button.dashboard__user-menu-logout {
+      margin-top: 0.35rem;
+      border-top: 1px solid #e5e7eb;
+      border-radius: 0 0 6px 6px;
+    }
+  }
+
+  &__main {
+    flex: 1;
+    padding: 2rem 2.5rem;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
+  }
+
+  // the icon takes the text color, so both follow the theme together
+  &__search {
+    position: relative;
+    display: block;
+    width: 100%;
+    max-width: 24rem;
+    margin-bottom: 1.5rem;
+    color: #1a1a2e;
+
+    input {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.6rem 0.9rem 0.6rem 2.4rem;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      background: #ffffff;
+      color: inherit;
+      font: inherit;
+      font-size: 0.9rem;
+
+      &::placeholder {
+        color: #9ca3af;
+      }
+
+      &:focus {
+        outline: none;
+        border-color: #6965db;
+      }
+    }
+  }
+
+  &__search-icon {
+    position: absolute;
+    top: 50%;
+    left: 0.9rem;
+    transform: translateY(-50%);
+    width: 0.9rem;
+    height: 0.9rem;
+    pointer-events: none;
+  }
+
+  &__section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+
+    // "Mis tableros" header below the recents grid
+    &--spaced {
+      margin-top: 2.5rem;
+      padding-top: 2rem;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin: 0;
+    }
+  }
+
+  &__new-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.5rem 1.25rem;
+    background: #6965db;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+
+    &:hover {
+      background: #5a57c8;
+    }
+
+    &:active {
+      transform: scale(0.97);
+    }
+  }
+
+  &__loading,
+  &__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 4rem 2rem;
+    text-align: center;
+    color: #9ca3af;
+    font-size: 0.95rem;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1.25rem;
+  }
+
+  // tabs don't fit next to logo + user controls: move them to their own row
+  // narrower: drop the "Excalidraw" text
+  @media (max-width: 1024px) {
+    &__header {
+      padding: 0 1.25rem;
+    }
+
+    &__logo {
+      width: auto;
+
+      span {
+        display: none;
+      }
+    }
+
+    &__main {
+      padding: 1.5rem 1.25rem;
+    }
+  }
+
+  // phones: tabs become icons and the username hides, so the user menu
+  // never fights the tabs for room (RD-594)
+  @media (max-width: 575.98px) {
+    &__username {
+      display: none;
+    }
+
+    // logo and avatar take the same room on each side, so the tab icons sit
+    // in the middle of the bar; the search box is centered too (RD-594)
+    &__logo {
+      flex: 1 1 0;
+    }
+
+    &__search {
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    &__tab-label {
+      display: none;
+    }
+
+    &__tab-icon {
+      display: inline-block;
+      width: 1.05rem;
+      height: 1.05rem;
+      vertical-align: middle;
+    }
+
+    &__tab-badge {
+      margin-left: 0.25rem;
+    }
+  }
+
+  @media (max-width: 600px) {
+    &__header {
+      gap: 0.5rem;
+      padding: 0 0.75rem;
+    }
+
+    &__user {
+      gap: 0.4rem;
+    }
+
+    &__tab {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    &__main {
+      padding: 1rem 0.75rem;
+    }
+
+    &__section-header {
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
+    &__grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+    }
+  }
+
+  &__card {
+    position: relative;
+    background: #ffffff;
+    border-radius: 10px;
+    border: 1.5px solid #e5e7eb;
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+
+    &:hover {
+      border-color: #6965db;
+      box-shadow: 0 4px 16px rgba(105, 101, 219, 0.12);
+      transform: translateY(-2px);
+    }
+  }
+
+  &__card-thumb {
+    width: 100%;
+    height: 140px;
+    background: #f9fafb;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__card-thumb-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: #d1d5db;
+  }
+
+  &__card-info {
+    padding: 0.75rem 0.875rem 0.625rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+
+  &__card-name {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #1a1a2e;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__card-date {
+    font-size: 0.75rem;
+    color: #9ca3af;
+  }
+
+  &__card-actions,
+  &__shared-card-actions {
+    position: absolute;
+    top: 0.55rem;
+    right: 0.55rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.22rem;
+    border: 1px solid rgba(229, 231, 235, 0.9);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 8px 24px rgba(31, 41, 55, 0.14);
+    backdrop-filter: blur(8px);
+  }
+
+  &__card-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: #4b5563;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, transform 0.12s;
+
+    &:hover {
+      transform: translateY(-1px);
+    }
+
+    svg {
+      width: 0.82rem;
+      height: 0.82rem;
+    }
+  }
+
+  &__card-rename {
+    &:hover {
+      background: #ede9fe;
+      color: #5b21b6;
+    }
+  }
+
+  &__card-delete {
+    &:hover {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+  }
+
+  // Tab badge
+  &__tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.1rem;
+    height: 1.1rem;
+    padding: 0 0.3rem;
+    margin-left: 0.35rem;
+    background: #6965db;
+    color: #fff;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: middle;
+  }
+
+  // Shared boards grid
+  &__shared-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 1.25rem;
+  }
+
+  &__shared-card {
+    position: relative;
+    background: #ffffff;
+    border-radius: 10px;
+    border: 1.5px solid #e5e7eb;
+    overflow: visible;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+
+    &:hover {
+      z-index: 20;
+      border-color: #6965db;
+      box-shadow: 0 4px 16px rgba(105, 101, 219, 0.12);
+      transform: translateY(-2px);
+    }
+  }
+
+  &__shared-card-thumb {
+    width: 100%;
+    height: 140px;
+    background: #f9fafb;
+    border-radius: 8px 8px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__shared-card-thumb-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: #d1d5db;
+  }
+
+  &__shared-card-content {
+    flex: 1;
+    padding: 0.75rem 0.875rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  &__shared-card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__shared-card-name {
+    flex: 1;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__shared-card-owner-badge {
+    flex-shrink: 0;
+    padding: 0.15rem 0.45rem;
+    background: #ede9fe;
+    color: #6965db;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  &__shared-card-members {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+    min-width: 0;
+    position: relative;
+  }
+
+  &__shared-card-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: #e0e7ff;
+    color: #4f46e5;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border: 2px solid #ffffff;
+    flex-shrink: 0;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    &.overflow {
+      background: #f3f4f6;
+      color: #6b7280;
+    }
+  }
+
+  &__shared-card-member-names {
+    font-size: 0.72rem;
+    color: #9ca3af;
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__shared-card-members-popover {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 0.55rem);
+    z-index: 30;
+    width: min(16rem, 100%);
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111827;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(0.25rem) scale(0.98);
+    transform-origin: bottom left;
+    transition: opacity 0.12s ease, transform 0.12s ease;
+
+    &::after {
+      content: "";
+      position: absolute;
+      left: 1rem;
+      bottom: -0.33rem;
+      width: 0.6rem;
+      height: 0.6rem;
+      border-right: 1px solid #e5e7eb;
+      border-bottom: 1px solid #e5e7eb;
+      background: #ffffff;
+      transform: rotate(45deg);
+    }
+  }
+
+  &__shared-card-members-popover-content {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    max-height: 7.25rem;
+    overflow: auto;
+    padding: 0.55rem;
+  }
+
+  &__shared-card-members:hover &__shared-card-members-popover {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+  }
+
+  &__shared-card-member-chip {
+    max-width: 100%;
+    padding: 0.22rem 0.45rem;
+    border-radius: 999px;
+    background: #f3f4f6;
+    color: #374151;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &.current {
+      background: #ede9fe;
+      color: #4f46e5;
+    }
+  }
+
+  &__shared-card-footer {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: auto;
+  }
+
+  // "Abrir" and "Detener sesión"/"Salir" share the row in equal halves; both
+  // need the same padding and border or flex gives the bordered one more room
+  &__shared-card-join,
+  &__shared-card-leave {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.45rem 0.65rem;
+    border: 1.5px solid transparent;
+    // one line each so a long label never makes the pair taller
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__shared-card-join {
+    background: #6965db;
+    border-color: #6965db;
+    color: #ffffff;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+
+    &:hover {
+      background: #5a57c8;
+      border-color: #5a57c8;
+    }
+  }
+
+  &__shared-card-leave {
+    background: transparent;
+    color: #6b7280;
+    // visible border so it reads as the same size as the filled "Abrir"
+    border-color: #c7c9d1;
+    border-radius: 6px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+
+    &:hover {
+      border-color: #fca5a5;
+      color: #dc2626;
+      background: #fef2f2;
+    }
+  }
+
+  &__shared-refresh {
+    background: transparent;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 6px;
+    color: #6b7280;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    line-height: 1;
+    min-height: 2.25rem;
+    min-width: 2.25rem;
+    padding: 0.25rem;
+    transition: background 0.15s, color 0.15s;
+
+    &:hover:not(:disabled) {
+      background: #f3f4f6;
+      color: #374151;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+
+  &__sort {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  // label + icon variant of the refresh button; the active one is the
+  // criterion currently sorting the list
+  &__sort-btn {
+    gap: 0.45rem;
+    padding: 0.25rem 0.75rem;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+
+    &.active {
+      border-color: #6965db;
+      background: #ede9fe;
+      color: #6965db;
+    }
+
+    &.active:hover:not(:disabled) {
+      background: #ddd6fe;
+      color: #5b57d1;
+    }
+  }
+
+  &__shared-refresh-icon {
+    font-size: 0.95rem;
+  }
+
+  &__shared-refresh-icon--spinning {
+    animation: dashboard-spin 0.95s linear infinite;
+  }
+
+  &__shared-error {
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    border-radius: 8px;
+    color: #dc2626;
+    font-size: 0.875rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+  }
+}
+
+// Dark mode
+.dashboard--dark {
+  background: #121212;
+
+  .dashboard__header {
+    background: #1e1e2e;
+    border-bottom-color: #2e2e4a;
+  }
+
+  .dashboard__logo span {
+    color: #e1e1f0;
+  }
+
+  .dashboard__tab {
+    color: #9ca3af;
+
+    &:hover {
+      background: #2e2e4a;
+      color: #e1e1f0;
+    }
+
+    &.active {
+      background: #312e81;
+      color: #a5b4fc;
+    }
+  }
+
+  .dashboard__tab-badge {
+    background: #6965db;
+  }
+
+  .dashboard__username {
+    color: #e1e1f0;
+  }
+
+  .dashboard__avatar {
+    background: #312e81;
+    color: #a5b4fc;
+  }
+
+  .dashboard__user-menu {
+    border-color: #2e2e4a;
+    background: #1e1e2e;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+
+    button {
+      color: #e1e1f0;
+
+      svg {
+        color: #9ca3af;
+      }
+
+      &:hover {
+        background: #2e2e4a;
+      }
+    }
+
+    button.dashboard__user-menu-logout {
+      border-top-color: #2e2e4a;
+    }
+
+    .dashboard__user-menu-language {
+      color: #e1e1f0;
+      color-scheme: dark;
+
+      svg {
+        color: #9ca3af;
+      }
+
+      select {
+        border-color: #2e2e4a;
+        background: #1e1e2e;
+      }
+    }
+  }
+
+  .dashboard__search {
+    color: #e1e1f0;
+    // light native clear (x) button on the dark input
+    color-scheme: dark;
+
+    input {
+      background: #1e1e2e;
+      border-color: #2e2e4a;
+
+      &::placeholder {
+        color: #6b7280;
+      }
+
+      &:focus {
+        border-color: #6965db;
+      }
+    }
+  }
+
+  .dashboard__section-header--spaced {
+    border-color: #2e2e4a;
+  }
+
+  .dashboard__section-header h2 {
+    color: #e1e1f0;
+  }
+
+  .dashboard__loading,
+  .dashboard__empty {
+    color: #6b7280;
+  }
+
+  .dashboard__card {
+    background: #1e1e2e;
+    border-color: #2e2e4a;
+
+    &:hover {
+      border-color: #6965db;
+      box-shadow: 0 4px 16px rgba(105, 101, 219, 0.25);
+    }
+  }
+
+  .dashboard__card-thumb {
+    background: #242436;
+  }
+
+  .dashboard__card-thumb-placeholder {
+    color: #374151;
+  }
+
+  .dashboard__card-name {
+    color: #e1e1f0;
+  }
+
+  .dashboard__card-date {
+    color: #6b7280;
+  }
+
+  .dashboard__card-actions,
+  .dashboard__shared-card-actions {
+    border-color: rgba(75, 85, 99, 0.9);
+    background: rgba(30, 30, 46, 0.9);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+
+  .dashboard__card-action {
+    color: #d1d5db;
+  }
+
+  .dashboard__card-rename:hover {
+    background: #312e81;
+    color: #c4b5fd;
+  }
+
+  .dashboard__card-delete:hover {
+    background: #3f1d25;
+    color: #fca5a5;
+  }
+
+  .dashboard__shared-card {
+    background: #1e1e2e;
+    border-color: #2e2e4a;
+
+    &:hover {
+      border-color: #6965db;
+      box-shadow: 0 4px 16px rgba(105, 101, 219, 0.25);
+    }
+  }
+
+  .dashboard__shared-card-name {
+    color: #e1e1f0;
+  }
+
+  .dashboard__shared-card-thumb {
+    background: #151525;
+  }
+
+  .dashboard__shared-card-thumb-placeholder {
+    color: #4b5563;
+  }
+
+  .dashboard__shared-card-owner-badge {
+    background: #312e81;
+    color: #a5b4fc;
+  }
+
+  .dashboard__shared-card-avatar {
+    background: #1e1e4a;
+    color: #a5b4fc;
+    border-color: #1e1e2e;
+
+    &.overflow {
+      background: #2e2e4a;
+      color: #6b7280;
+    }
+  }
+
+  .dashboard__shared-card-member-names {
+    color: #6b7280;
+  }
+
+  .dashboard__shared-card-members-popover {
+    border-color: #3f3b66;
+    background: #242235;
+    color: #f8fafc;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.34);
+
+    &::after {
+      border-color: #3f3b66;
+      background: #242235;
+    }
+  }
+
+  .dashboard__shared-card-member-chip {
+    background: #2e2e4a;
+    color: #c7d2fe;
+
+    &.current {
+      background: #4338ca;
+      color: #ffffff;
+    }
+  }
+
+  .dashboard__shared-card-leave {
+    border-color: #4b4b6e;
+    color: #c4c4d4;
+
+    &:hover {
+      border-color: #7f1d1d;
+      color: #f87171;
+      background: #2d1515;
+    }
+  }
+
+  .dashboard__shared-refresh {
+    border-color: #2e2e4a;
+    color: #9ca3af;
+
+    &:hover:not(:disabled) {
+      background: #2e2e4a;
+      color: #e1e1f0;
+    }
+  }
+
+  .dashboard__sort-btn.active {
+    border-color: #6965db;
+    background: #1e1e4a;
+    color: #a5b4fc;
+
+    &:hover:not(:disabled) {
+      background: #2a2a5e;
+      color: #c7d2fe;
+    }
+  }
+
+  .dashboard__shared-error {
+    background: #2d1515;
+    border-color: #7f1d1d;
+    color: #f87171;
+  }
+}

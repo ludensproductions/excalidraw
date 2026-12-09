@@ -42,9 +42,19 @@ describe("browser eye dropper colors (RD-578)", () => {
     );
   });
 
-  it("keeps colors that aren't on the canvas, like a menu's", () => {
-    expect(resolveScreenColor("#6965db", THEME.DARK, ["#1971c2"])).toBe(
-      "#6965db",
+  it("a color that isn't on the canvas (a menu's) shows as picked", () => {
+    // the element is drawn through the dark filter too, so it gets the color
+    // that the filter turns into the picked one (RD-578, 2nd round)
+    const color = resolveScreenColor("#6965db", THEME.DARK, ["#1971c2"]);
+    const shown = applyDarkModeFilter(color).slice(0, 7);
+    [1, 3, 5].forEach((i) =>
+      expect(
+        Math.abs(
+          parseInt(shown.slice(i, i + 2), 16) -
+            parseInt("#6965db".slice(i, i + 2), 16),
+        ),
+        // as close as the dark theme can show this purple
+      ).toBeLessThanOrEqual(8),
     );
   });
 });

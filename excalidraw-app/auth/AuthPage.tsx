@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { THEME } from "@excalidraw/excalidraw";
-import { t } from "@excalidraw/excalidraw/i18n";
+import { findTranslation, t } from "@excalidraw/excalidraw/i18n";
 
+import { appJotaiStore, useAtomValue } from "../app-jotai";
 import { PageLanguageSelect } from "../app-language/LanguageList";
+import { appLangCodeAtom } from "../app-language/language-state";
 import { useHandleAppTheme } from "../useHandleAppTheme";
 import { getErrorMessage } from "../errorMessages";
 
@@ -122,7 +124,29 @@ const pasteSanitizedInput =
     });
   };
 
+type LocalizedText = ReturnType<typeof findTranslation> | string | null;
+
+const showLocalizedText = (value: LocalizedText) =>
+  value === null || typeof value === "string"
+    ? value
+    : t(value.key, value.replacement);
+
+/**
+ * A message kept in state as the key it was translated from, so switching
+ * the language translates it again instead of leaving it in the old one
+ * (RD-569). Text that isn't one of the app's translations stays as it is.
+ */
+const useLocalizedTextState = () => {
+  const [value, setValue] = useState<LocalizedText>(null);
+  const set = useCallback((text: string | null) => {
+    setValue(text === null ? null : findTranslation(text) ?? text);
+  }, []);
+  return [showLocalizedText(value), set] as const;
+};
+
 export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
+  // re-render on language change so the messages below follow it (RD-569)
+  useAtomValue(appLangCodeAtom, { store: appJotaiStore });
   const { editorTheme, setAppTheme } = useHandleAppTheme();
   const isDark = editorTheme === THEME.DARK;
   const [mode, setMode] = useState<Mode>("login");
@@ -130,13 +154,18 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  // login only: shown under each empty field instead of submitting (RD-592)
-  const [fieldErrors, setFieldErrors] = useState<{
-    email?: string;
-    password?: string;
+  const [error, setError] = useLocalizedTextState();
+  const [message, setMessage] = useLocalizedTextState();
+  // login only: shown under each empty field instead of submitting (RD-592);
+  // kept as keys so they follow the language (RD-569)
+  const [fieldErrorKeys, setFieldErrors] = useState<{
+    email?: "auth.errors.emailRequired";
+    password?: "auth.errors.passwordRequired";
   }>({});
+  const fieldErrors = {
+    email: fieldErrorKeys.email && t(fieldErrorKeys.email),
+    password: fieldErrorKeys.password && t(fieldErrorKeys.password),
+  };
   const [loading, setLoading] = useState(false);
   // no form while the session in the URL is validated; once signed in it stays
   // hidden until the app replaces this page
@@ -227,7 +256,7 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
     return () => {
       cancelled = true;
     };
-  }, [onAuthenticated]);
+  }, [onAuthenticated, setError, setMessage]);
   // RD-568: live countdown on both resend screens (it used to only refresh
   // on the verify screen when pressing the button)
   useEffect(() => {
@@ -318,8 +347,10 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
       const emptyFields = {
         email: normalizeEmail(email)
           ? undefined
-          : t("auth.errors.emailRequired"),
-        password: password ? undefined : t("auth.errors.passwordRequired"),
+          : ("auth.errors.emailRequired" as const),
+        password: password
+          ? undefined
+          : ("auth.errors.passwordRequired" as const),
       };
       if (emptyFields.email || emptyFields.password) {
         setFieldErrors(emptyFields);

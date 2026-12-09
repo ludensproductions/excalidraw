@@ -30,6 +30,8 @@ import {
   libraryItemsAtom,
 } from "../data/library";
 import { atom, useAtom } from "../editor-jotai";
+import { getDefaultLibraryItemName } from "../data/libraryItemNames";
+import { isAlreadyInPersonalLibrary } from "../data/libraryDuplicates";
 import { t } from "../i18n";
 
 import { getSelectedElements } from "../scene";
@@ -120,6 +122,8 @@ const LibraryMenuContent = memo(
               elements: processedElements,
               id: randomId(),
               created: Date.now(),
+              // RD-652
+              name: getDefaultLibraryItemName(processedElements, libraryItems),
             },
             ...libraryItems,
           ];
@@ -185,59 +189,7 @@ const LibraryMenuContent = memo(
   },
 );
 
-// keys that change when library elements are inserted (duplicated) on canvas
-const VOLATILE_ELEMENT_KEYS = new Set([
-  "id",
-  "seed",
-  "version",
-  "versionNonce",
-  "updated",
-  "index",
-  "x",
-  "y",
-  "groupIds",
-  "boundElements",
-  "containerId",
-  "frameId",
-  "startBinding",
-  "endBinding",
-]);
-
-const getElementsSignature = (elements: LibraryItem["elements"]) => {
-  const minX = Math.min(...elements.map((element) => element.x));
-  const minY = Math.min(...elements.map((element) => element.y));
-  return JSON.stringify(
-    elements.map((element) => [
-      Math.round(element.x - minX),
-      Math.round(element.y - minY),
-      Object.entries(element)
-        .filter(([key]) => !VOLATILE_ELEMENT_KEYS.has(key))
-        .sort(([a], [b]) => a.localeCompare(b)),
-    ]),
-  );
-};
-
-/**
- * Selection that is an unmodified copy of a personal library item (e.g. it
- * was just inserted from it) is already in the library: offering to add it
- * again made repeated clicks on the first slot alternate between adding and
- * inserting, multiplying both (RD-585).
- */
-export const isAlreadyInPersonalLibrary = (
-  pendingElements: LibraryItem["elements"],
-  libraryItems: LibraryItems,
-) => {
-  if (!pendingElements.length) {
-    return false;
-  }
-  const signature = getElementsSignature(pendingElements);
-  return libraryItems.some(
-    (item) =>
-      item.status !== "published" &&
-      item.elements.length === pendingElements.length &&
-      getElementsSignature(item.elements) === signature,
-  );
-};
+export { isAlreadyInPersonalLibrary };
 
 export const hasLibraryDisabledElements = (elements: LibraryItem["elements"]) =>
   elements.some((element) =>
