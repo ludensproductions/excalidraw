@@ -157,6 +157,8 @@ interface CollabState {
 export const activeRoomLinkAtom = atom<string | null>(null);
 /** last time another member said the comments changed (RD-570) */
 export const commentsChangedAtAtom = atom(0);
+/** last time another member said the access changed (RD-658) */
+export const membersChangedAtAtom = atom(0);
 
 type CollabInstance = InstanceType<typeof Collab>;
 
@@ -802,6 +804,17 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
   };
 
+  private membersChangedPending = false;
+
+  /** Sends the MEMBERS_CHANGED queued while joining, once the socket can
+   *  broadcast (RD-658). */
+  private flushMembersChanged = () => {
+    if (this.membersChangedPending && this.portal.isOpen()) {
+      this.membersChangedPending = false;
+      this.notifyMembersChanged();
+    }
+  };
+
   notifyCommentsChanged = () => {
     if (this.portal.socket) {
       void this.portal.broadcastCommentsChanged();
@@ -1081,6 +1094,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       roomId: string;
       roomKey: string;
       readOnly?: boolean;
+      editToken?: string | null;
     },
   ) => {
     if (!getCurrentUser()?.username && !this.getUsername()) {
@@ -1156,6 +1170,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
           roomKey,
           username,
           readOnly: this.isReadOnly,
+          editToken: existingRoomLinkData.editToken,
         });
       } catch (error) {
         // couldn't reach the backend: the room may well be open, so say so
@@ -1184,6 +1199,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
           this.isReadOnly = member.readOnly;
           appJotaiStore.set(isReadOnlySessionAtom, member.readOnly);
         }
+        // RD-658: the edit link may have lifted a read-only; tell the room
+        // so the owner's "People on the board" and this user's other tabs
+        // read the access again
+        this.membersChangedPending = !!existingRoomLinkData.editToken;
       }
     } else {
       const isPublished = await SharedBoardsStore.joinOrCreate({
@@ -1331,6 +1350,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
             break;
           case WS_SUBTYPES.MEMBERS_CHANGED:
             // only a hint: the access is read again from the backend
+            appJotaiStore.set(membersChangedAtAtom, Date.now());
             await this.checkRoomStatus();
             break;
           case WS_SUBTYPES.MOUSE_LOCATION: {
@@ -1541,9 +1561,11 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         console.error(error);
       } finally {
         this.portal.socketInitialized = true;
+        this.flushMembersChanged();
       }
     } else {
       this.portal.socketInitialized = true;
+      this.flushMembersChanged();
     }
     return null;
   };

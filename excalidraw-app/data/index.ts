@@ -158,7 +158,10 @@ export type SocketUpdateData =
     _brand: "socketUpdateData";
   };
 
-const RE_COLLAB_LINK = /^#room=([a-zA-Z0-9_-]+),([a-zA-Z0-9_-]+)(,ro)?$/;
+// RD-658: the owner's edit link also carries `,edit=<token>`, which lifts the
+// read-only of someone who opened the view-only link first
+const RE_COLLAB_LINK =
+  /^#room=([a-zA-Z0-9_-]+),([a-zA-Z0-9_-]+)(?:(,ro)|,edit=([a-zA-Z0-9]+))?$/;
 
 export const isCollaborationLink = (link: string | null | undefined) => {
   if (!link) {
@@ -179,7 +182,12 @@ export const getCollaborationLinkData = (link: string | null | undefined) => {
     return null;
   }
   return match
-    ? { roomId: match[1], roomKey: match[2], readOnly: match[3] === ",ro" }
+    ? {
+        roomId: match[1],
+        roomKey: match[2],
+        readOnly: match[3] === ",ro",
+        editToken: match[4] ?? null,
+      }
     : null;
 };
 
@@ -197,9 +205,12 @@ export const generateCollaborationLinkData = async () => {
 export const getCollaborationLink = (data: {
   roomId: string;
   roomKey: string;
+  /** RD-658: only in the link the owner shares (see getEditToken) */
+  editToken?: string | null;
 }) => {
   // RD-574: links always point at the site root, not at /board/<uuid>
-  return `${window.location.origin}/#room=${data.roomId},${data.roomKey}`;
+  const edit = data.editToken ? `,edit=${data.editToken}` : "";
+  return `${window.location.origin}/#room=${data.roomId},${data.roomKey}${edit}`;
 };
 
 // RD-572: the view-only link carries its own token, not the room key, so it

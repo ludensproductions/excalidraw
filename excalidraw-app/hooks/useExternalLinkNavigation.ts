@@ -4,7 +4,9 @@ import { useEffect, useRef } from "react";
 export const hasExternalLinkInUrl = (): boolean => {
   const hash = window.location.hash;
   return (
-    /^#room=[a-zA-Z0-9_-]+,[a-zA-Z0-9_-]+(,ro)?$/.test(hash) ||
+    /^#room=[a-zA-Z0-9_-]+,[a-zA-Z0-9_-]+(,ro|,edit=[a-zA-Z0-9]+)?$/.test(
+      hash,
+    ) ||
     /^#view=[a-zA-Z0-9]+$/.test(hash) ||
     /^#json=[a-zA-Z0-9_-]+,[a-zA-Z0-9_-]+$/.test(hash)
   );

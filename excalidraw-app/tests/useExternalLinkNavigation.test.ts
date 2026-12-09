@@ -15,6 +15,7 @@ describe("useExternalLinkNavigation (RD-551)", () => {
   it.each([
     "#room=abc123,key_-1",
     "#room=abc123,key_-1,ro",
+    "#room=abc123,key_-1,edit=0f3a9c",
     "#view=0f3a9c",
     "#json=abc,key",
   ])("opens %s pasted in the address bar", (hash) => {
@@ -24,15 +25,20 @@ describe("useExternalLinkNavigation (RD-551)", () => {
     expect(onExternalLink).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["", "#other", "#room=abc123", "#json=", "#room=a,b,rw", "#view="])(
-    "ignores %j, which isn't a board link",
-    (hash) => {
-      const onExternalLink = vi.fn();
-      renderHook(() => useExternalLinkNavigation(true, onExternalLink));
-      goToHash(hash);
-      expect(onExternalLink).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    "",
+    "#other",
+    "#room=abc123",
+    "#json=",
+    "#room=a,b,rw",
+    "#room=a,b,edit=",
+    "#view=",
+  ])("ignores %j, which isn't a board link", (hash) => {
+    const onExternalLink = vi.fn();
+    renderHook(() => useExternalLinkNavigation(true, onExternalLink));
+    goToHash(hash);
+    expect(onExternalLink).not.toHaveBeenCalled();
+  });
 
   it("only listens while enabled and mounted", () => {
     const onExternalLink = vi.fn();

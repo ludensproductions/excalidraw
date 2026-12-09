@@ -28,8 +28,13 @@ import {
   normalizeUsername,
   validateUsername,
 } from "../auth/authValidation";
-import { activeRoomLinkAtom, isOwnerAtom } from "../collab/Collab";
 import {
+  activeRoomLinkAtom,
+  isOwnerAtom,
+  membersChangedAtAtom,
+} from "../collab/Collab";
+import {
+  getCollaborationLink,
   getCollaborationLinkData,
   getReadOnlyCollaborationLink,
 } from "../data";
@@ -87,6 +92,8 @@ const SharedMembersList = ({
   // someone joined or left the room: reload so a person who joins while the
   // dialog is open shows up (they're stored before their socket connects)
   const peerCount = useUIAppState().collaborators.size;
+  // a member's access changed (e.g. they opened the edit link, RD-658)
+  const membersChangedAt = useAtomValue(membersChangedAtAtom);
 
   useEffect(() => {
     let cancelled = false;
@@ -121,7 +128,7 @@ const SharedMembersList = ({
     return () => {
       cancelled = true;
     };
-  }, [roomId, roomKey, t, peerCount]);
+  }, [roomId, roomKey, t, peerCount, membersChangedAt]);
 
   if (!boardId || !rows) {
     return null;
@@ -280,6 +287,8 @@ const ActiveRoomDialog = ({
   const linkData = getCollaborationLinkData(activeRoomLink);
   // RD-572: the view-only link has its own token (owner only)
   const [viewToken, setViewToken] = useState<string | null>(null);
+  // RD-658: so does the edit link, so it can lift a view-link read-only
+  const [editToken, setEditToken] = useState<string | null>(null);
   useEffect(() => {
     const room = getCollaborationLinkData(activeRoomLink);
     if (!isOwner || !room) {
@@ -295,11 +304,24 @@ const ActiveRoomDialog = ({
       .catch((error) => {
         console.error("Failed to load the view-only link:", error);
       });
+    SharedBoardsStore.getEditToken(room.roomId, room.roomKey)
+      .then((token) => {
+        if (!cancelled) {
+          setEditToken(token);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load the edit link:", error);
+      });
     return () => {
       cancelled = true;
     };
   }, [isOwner, activeRoomLink]);
   const readOnlyLink = viewToken ? getReadOnlyCollaborationLink(viewToken) : "";
+  const editLink =
+    linkData && editToken
+      ? getCollaborationLink({ ...linkData, editToken })
+      : activeRoomLink;
   // RD-571: the QR holds the view-only link unless the owner picks edit
   const [isQRCodeReadOnly, setIsQRCodeReadOnly] = useState(true);
 
@@ -309,7 +331,7 @@ const ActiveRoomDialog = ({
 
   const copyRoomLink = async () => {
     try {
-      await copyTextToSystemClipboard(activeRoomLink);
+      await copyTextToSystemClipboard(editLink);
     } catch (e) {
       collabAPI.setCollabError(t("errors.copyToSystemClipboardFailed"));
     }
@@ -392,7 +414,7 @@ const ActiveRoomDialog = ({
             label={t("shareDialog.editLink")}
             readonly
             fullWidth
-            value={activeRoomLink}
+            value={editLink}
             onCopy={copyRoomLink}
           />
           <TextField
@@ -423,7 +445,7 @@ const ActiveRoomDialog = ({
             />
           </div>
           {(!isQRCodeReadOnly || readOnlyLink) && (
-            <QRCode value={isQRCodeReadOnly ? readOnlyLink : activeRoomLink} />
+            <QRCode value={isQRCodeReadOnly ? readOnlyLink : editLink} />
           )}
           <p
             className={clsx("ShareDialog__active__qrCaption", {

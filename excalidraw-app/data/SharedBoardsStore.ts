@@ -376,6 +376,18 @@ export const SharedBoardsStore = {
     return (data as string | null) ?? null;
   },
 
+  /** Secret of the edit link; only the owner gets it (RD-658). */
+  async getEditToken(roomId: string, roomKey: string): Promise<string | null> {
+    const { data, error } = await supabase.rpc("get_shared_board_edit_token", {
+      p_room_id: roomId,
+      p_room_key: roomKey,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
+    return (data as string | null) ?? null;
+  },
+
   /** Joins as a read-only member through a view-only link and returns the
    *  room, or null if the link is unknown, closed or the caller was removed. */
   async joinByViewToken(
@@ -398,12 +410,15 @@ export const SharedBoardsStore = {
     roomKey: string;
     username: string;
     readOnly?: boolean;
+    /** RD-658: the edit link's token lifts a view-link read-only */
+    editToken?: string | null;
   }): Promise<boolean> {
     const { error } = await supabase.rpc("join_existing_shared_board", {
       p_room_id: params.roomId,
       p_room_key: params.roomKey,
       p_username: params.username || "Usuario",
       p_read_only: params.readOnly ?? false,
+      p_edit_token: params.editToken ?? null,
     });
 
     if (error) {
