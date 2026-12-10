@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useI18n } from "@excalidraw/excalidraw";
 
 import {
   activeBoardAtom,
+  appJotaiStore,
   autoSaveStatusAtom,
+  offlineSyncStatusAtom,
   useAtomValue,
 } from "../app-jotai";
-import { activeRoomLinkAtom } from "../collab/Collab";
+import { activeRoomLinkAtom, isCollaboratingAtom } from "../collab/Collab";
 import { getCollaborationLinkData } from "../data";
 import { SharedBoardsStore } from "../data/SharedBoardsStore";
 import { useRenameBoard } from "../hooks/useRenameBoard";
@@ -132,19 +135,65 @@ export const AutoSaveIndicator: React.FC = () => {
   const { t } = useI18n();
 
   if (status === "idle") {
-    return null;
+    return <OfflineSyncNotice />;
   }
   const label = t(AUTO_SAVE_LABELS[status]);
   return (
-    <span
-      className={`autosave-status autosave-status--${status}`}
+    <>
+      <OfflineSyncNotice />
+      <span
+        className={`autosave-status autosave-status--${status}`}
+        role="status"
+        aria-live="polite"
+        aria-label={label}
+        title={label}
+      >
+        {AUTO_SAVE_ICONS[status]}
+      </span>
+    </>
+  );
+};
+
+const OFFLINE_SYNC_LABELS = {
+  offline: "app.offlineSyncOffline",
+  reconnecting: "app.offlineSyncReconnecting",
+  synced: "app.offlineSyncSynced",
+} as const;
+
+const SYNCED_NOTICE_MS = 3000;
+
+/** Connection notice over the canvas of a personal board (RD-620). */
+const OfflineSyncNotice: React.FC = () => {
+  const status = useAtomValue(offlineSyncStatusAtom);
+  // shared boards keep their own offline warning
+  const isCollaborating = useAtomValue(isCollaboratingAtom);
+  const { t } = useI18n();
+
+  useEffect(() => {
+    if (status !== "synced") {
+      return;
+    }
+    const timer = setTimeout(
+      () => appJotaiStore.set(offlineSyncStatusAtom, "online"),
+      SYNCED_NOTICE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  if (status === "online" || isCollaborating) {
+    return null;
+  }
+  // out of the "Volver" row, whose styles stretch every child; inside
+  // .excalidraw for the theme colors
+  return createPortal(
+    <div
+      className={`offline-sync-notice offline-sync-notice--${status}`}
       role="status"
       aria-live="polite"
-      aria-label={label}
-      title={label}
     >
-      {AUTO_SAVE_ICONS[status]}
-    </span>
+      {t(OFFLINE_SYNC_LABELS[status])}
+    </div>,
+    document.querySelector(".excalidraw") ?? document.body,
   );
 };
 

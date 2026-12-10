@@ -58,20 +58,23 @@ describe("collaborators' profile photos", () => {
     window.collab.portal.socket = null;
   });
 
-  const otherMoves = () =>
+  // pointer updates render on the next frame (RD-631)
+  const otherMoves = async () => {
     act(() =>
       window.collab.updateCollaborator(OTHER_SOCKET, {
         id: "other",
         username: "Yahir",
       }),
     );
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  };
 
   it("shows the own photo", () => {
     expect(avatarUrlOf(MY_SOCKET)).toBe(OWN_PHOTO);
   });
 
-  it("shows the others' when it arrives, and keeps it as people join", () => {
-    otherMoves();
+  it("shows the others' when it arrives, and keeps it as people join", async () => {
+    await otherMoves();
     expect(mocks.load).toHaveBeenCalledWith(["other"]);
     expect(avatarUrlOf(OTHER_SOCKET)).toBeUndefined();
 
@@ -90,16 +93,16 @@ describe("collaborators' profile photos", () => {
     expect(avatarUrlOf(OTHER_SOCKET)).toBe(PHOTO);
 
     mocks.avatars.delete("other");
-    otherMoves();
+    await otherMoves();
     expect(avatarUrlOf(OTHER_SOCKET)).toBeUndefined();
   });
 
-  it("doesn't look up photos without an account, or of guests", () => {
+  it("doesn't look up photos without an account, or of guests", async () => {
     act(() =>
       window.collab.updateCollaborator(OTHER_SOCKET, { username: "Invitado" }),
     );
     mocks.user = null;
-    otherMoves();
+    await otherMoves();
     expect(mocks.load).not.toHaveBeenCalled();
   });
 });

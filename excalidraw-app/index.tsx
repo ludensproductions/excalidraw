@@ -25,6 +25,7 @@ import { Dashboard } from "./components/Dashboard";
 import { dashboardState } from "./dashboardState";
 import { getViewLinkToken } from "./data";
 import { DrawingsStore } from "./data/DrawingsStore";
+import { withOfflineChanges } from "./data/offlineBoardChanges";
 import { SharedBoardsStore } from "./data/SharedBoardsStore";
 import { getErrorMessage } from "./errorMessages";
 import {
@@ -90,7 +91,9 @@ const resolveSignedInView = async (): Promise<AppView> => {
     /^\/board\/([a-zA-Z0-9_-]+)$/,
   );
   if (boardMatch) {
-    const record = await DrawingsStore.get(boardMatch[1]).catch(() => null);
+    const record = await DrawingsStore.get(boardMatch[1])
+      .then((r) => r && withOfflineChanges(r))
+      .catch(() => null);
     if (record) {
       appJotaiStore.set(hasDashboardBackAtom, true);
       appJotaiStore.set(activeBoardAtom, { id: record.id, name: record.name });
@@ -215,7 +218,9 @@ const AppRoot: React.FC = () => {
           // a save of the board just closed may still be running; reading
           // before it finishes would reopen an older version
           await dashboardState.waitForPendingSaves();
-          return DrawingsStore.get(record.id);
+          const stored = await DrawingsStore.get(record.id);
+          // changes left on the device while offline (RD-620)
+          return stored && withOfflineChanges(stored);
         },
       );
     } catch (error) {

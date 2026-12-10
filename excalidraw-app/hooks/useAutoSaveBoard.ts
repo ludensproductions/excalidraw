@@ -13,6 +13,7 @@ import {
   appJotaiStore,
   autoSaveStatusAtom,
   isReadOnlySessionAtom,
+  offlineSyncStatusAtom,
   useAtomValue,
 } from "../app-jotai";
 import { getCurrentUser } from "../auth/authStore";
@@ -23,8 +24,12 @@ import {
 } from "../collab/Collab";
 import { dashboardState } from "../dashboardState";
 import { DrawingsStore } from "../data/DrawingsStore";
+import {
+  getRetryDelay,
+  OfflineBoardChangesStore,
+} from "../data/offlineBoardChanges";
 
-import type { AutoSaveStatus } from "../app-jotai";
+import type { AutoSaveStatus, OfflineSyncStatus } from "../app-jotai";
 
 const AUTO_SAVE_DELAY = 3000; // ms after last change
 // while the user keeps editing without pausing, save at least this often (RD-589)
@@ -122,13 +127,26 @@ export const useAutoSaveBoard = () => {
   // scene key of what is already persisted (the loaded scene, then each save)
   const savedKeyRef = useRef<string | null>(null);
   const lastSaveFailedRef = useRef(false);
+  // RD-620: the scene of a personal board is kept on the device while it
+  // can't reach the server, and retried with a growing wait until it does
+  const hasOfflineChangesRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryAttemptRef = useRef(0);
 
   const setStatus = (status: AutoSaveStatus) =>
     appJotaiStore.set(autoSaveStatusAtom, status);
+  const setSyncStatus = (status: OfflineSyncStatus) =>
+    appJotaiStore.set(offlineSyncStatusAtom, status);
+  // shared and collaboration boards are out of RD-620's scope
+  const isPersonalBoard = () => !isCollaboratingRef.current;
 
   useEffect(() => {
     setStatus("idle");
-    return () => setStatus("idle");
+    setSyncStatus(window.navigator.onLine ? "online" : "offline");
+    return () => {
+      setStatus("idle");
+      setSyncStatus("online");
+    };
   }, []);
 
   useEffect(() => {
@@ -197,6 +215,46 @@ export const useAutoSaveBoard = () => {
       return;
     }
 
+    const target = resolveAutoSaveTargetBoardId({
+      activeBoardId: board.id,
+      storeBoardId: storeBoard.id,
+      ensuredBoardId: ensuredBoardIdRef.current,
+      isCollaborating: isCollaboratingRef.current,
+      isCollaborationOwner: isCollaborationOwnerRef.current,
+      isReadOnlySession: isReadOnlySessionRef.current,
+      createId: () => crypto.randomUUID(),
+    });
+
+    if (!target) {
+      return;
+    }
+
+    if (target.created) {
+      activeBoardRef.current = { id: target.id, name: board.name };
+      appJotaiStore.set(activeBoardAtom, { id: target.id, name: board.name });
+    }
+
+    const keepOnDevice = () =>
+      OfflineBoardChangesStore.set(target.id, {
+        elements,
+        files,
+        appState: { viewBackgroundColor: appState.viewBackgroundColor },
+        savedAt: Date.now(),
+      })
+        .then(() => {
+          hasOfflineChangesRef.current = true;
+        })
+        .catch((error) => {
+          console.error("Couldn't keep the board on the device:", error);
+        });
+
+    // offline the save below can't succeed, and the tab may close before it
+    // fails: keep the scene first (RD-620)
+    const keptOnDevice = isPersonalBoard() && !window.navigator.onLine;
+    if (keptOnDevice) {
+      await keepOnDevice();
+    }
+
     let thumbnail: string | null = null;
     if (elements.length) {
       try {
@@ -218,25 +276,6 @@ export const useAutoSaveBoard = () => {
     }
 
     try {
-      const target = resolveAutoSaveTargetBoardId({
-        activeBoardId: board.id,
-        storeBoardId: storeBoard.id,
-        ensuredBoardId: ensuredBoardIdRef.current,
-        isCollaborating: isCollaboratingRef.current,
-        isCollaborationOwner: isCollaborationOwnerRef.current,
-        isReadOnlySession: isReadOnlySessionRef.current,
-        createId: () => crypto.randomUUID(),
-      });
-
-      if (!target) {
-        return;
-      }
-
-      if (target.created) {
-        activeBoardRef.current = { id: target.id, name: board.name };
-        appJotaiStore.set(activeBoardAtom, { id: target.id, name: board.name });
-      }
-
       const record = await DrawingsStore.save(
         {
           name: board.name ?? t("labels.untitled"),
@@ -255,6 +294,12 @@ export const useAutoSaveBoard = () => {
       ensuredBoardIdRef.current = record.id;
       savedKeyRef.current = sceneKey;
       lastSaveFailedRef.current = false;
+      retryAttemptRef.current = 0;
+      if (hasOfflineChangesRef.current) {
+        hasOfflineChangesRef.current = false;
+        await OfflineBoardChangesStore.delete(record.id);
+        setSyncStatus("synced");
+      }
       if (!board.id) {
         // First autosave for a brand-new board: remember the id so subsequent
         // saves update the same record instead of creating new ones.
@@ -263,8 +308,14 @@ export const useAutoSaveBoard = () => {
         appJotaiStore.set(activeBoardAtom, next);
       }
     } catch {
-      // shown by the status indicator; the next change retries
+      // shown by the status indicator; doSave retries personal boards
       lastSaveFailedRef.current = true;
+      if (isPersonalBoard()) {
+        if (!keptOnDevice) {
+          await keepOnDevice();
+        }
+        setSyncStatus(window.navigator.onLine ? "reconnecting" : "offline");
+      }
     }
   }, []);
 
@@ -288,6 +339,18 @@ export const useAutoSaveBoard = () => {
         } while (queuedSaveRef.current);
       } finally {
         inFlightSaveRef.current = null;
+        // offline, the "online" event retries instead
+        if (
+          lastSaveFailedRef.current &&
+          hasOfflineChangesRef.current &&
+          window.navigator.onLine &&
+          !retryTimerRef.current
+        ) {
+          retryTimerRef.current = setTimeout(() => {
+            retryTimerRef.current = null;
+            void doSaveRef.current();
+          }, getRetryDelay(retryAttemptRef.current++));
+        }
         if (hasUnsavedChanges()) {
           setStatus(lastSaveFailedRef.current ? "error" : "unsaved");
         } else if (showedSaving) {
@@ -301,6 +364,8 @@ export const useAutoSaveBoard = () => {
     dashboardState.trackPendingSave(saves);
     return saves;
   }, [runSave, hasUnsavedChanges]);
+  const doSaveRef = useRef(doSave);
+  doSaveRef.current = doSave;
 
   const scheduleAutoSave = useCallback(
     (snapshot?: AutoSaveSnapshot) => {
@@ -337,6 +402,66 @@ export const useAutoSaveBoard = () => {
     pendingSinceRef.current = null;
     await doSave();
   }, [doSave]);
+
+  useEffect(() => {
+    const onOffline = () => {
+      if (isPersonalBoard()) {
+        setSyncStatus("offline");
+      }
+    };
+    const onOnline = () => {
+      if (!isPersonalBoard()) {
+        return;
+      }
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+      retryAttemptRef.current = 0;
+      if (hasOfflineChangesRef.current) {
+        setSyncStatus("reconnecting");
+        void doSave();
+      } else {
+        setSyncStatus("synced");
+      }
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, [doSave]);
+
+  // The board was opened with changes left on the device (tab closed while
+  // offline, RD-620): send them as soon as possible
+  useEffect(() => {
+    const boardId =
+      activeBoardRef.current.id ?? appJotaiStore.get(activeBoardAtom).id;
+    if (!boardId) {
+      return;
+    }
+    let cancelled = false;
+    void OfflineBoardChangesStore.get(boardId).then((pending) => {
+      if (cancelled || !pending || !isPersonalBoard()) {
+        return;
+      }
+      hasOfflineChangesRef.current = true;
+      // whatever the editor loaded isn't on the server yet
+      savedKeyRef.current = "offline-changes";
+      if (window.navigator.onLine) {
+        setSyncStatus("reconnecting");
+        scheduleAutoSave();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [scheduleAutoSave]);
 
   // Flush immediately when the tab hides or the page unloads
   useEffect(() => {

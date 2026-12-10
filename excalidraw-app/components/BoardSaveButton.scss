@@ -110,6 +110,29 @@
   }
 }
 
+// RD-620: over the canvas, below the top toolbar
+.offline-sync-notice {
+  pointer-events: none;
+  position: fixed;
+  top: 4.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 0.5rem 1rem;
+  border-radius: var(--border-radius-md, 0.5rem);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+  background-color: var(--color-warning, #fceeca);
+  color: var(--color-text-warning, #1e1e1e);
+
+  &--synced {
+    background-color: #d3f9d8;
+    color: #2b8a3e;
+  }
+}
+
 @keyframes autosave-spin {
   to {
     transform: rotate(360deg);

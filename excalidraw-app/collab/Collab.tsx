@@ -1781,6 +1781,20 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.excalidrawAPI.updateScene({ collaborators });
   };
 
+  private collaboratorsRenderFrame: number | null = null;
+
+  /** every participant sends ~30 positions a second: render them once per
+   *  frame instead of once per message (RD-631) */
+  private queueCollaboratorsRender = () => {
+    if (this.collaboratorsRenderFrame !== null) {
+      return;
+    }
+    this.collaboratorsRenderFrame = window.requestAnimationFrame(() => {
+      this.collaboratorsRenderFrame = null;
+      this.excalidrawAPI.updateScene({ collaborators: this.collaborators });
+    });
+  };
+
   updateCollaborator = (socketId: SocketId, updates: Partial<Collaborator>) => {
     // room-user-change is the source of truth for who has the board open; a
     // late pointer/idle message from someone who already left must not re-add
@@ -1808,10 +1822,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
     collaborators.set(socketId, user);
     this.collaborators = collaborators;
-
-    this.excalidrawAPI.updateScene({
-      collaborators,
-    });
+    this.queueCollaboratorsRender();
   };
 
   public setLastBroadcastedOrReceivedSceneVersion = (version: number) => {

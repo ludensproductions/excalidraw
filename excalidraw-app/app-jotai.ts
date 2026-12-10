@@ -30,6 +30,16 @@ export type AutoSaveStatus = "idle" | "unsaved" | "saving" | "saved" | "error";
 
 export const autoSaveStatusAtom = atom<AutoSaveStatus>("idle");
 
+/** Connection state of the open personal board, shown over the canvas when
+ *  it isn't "online" (RD-620). */
+export type OfflineSyncStatus =
+  | "online"
+  | "offline"
+  | "reconnecting"
+  | "synced";
+
+export const offlineSyncStatusAtom = atom<OfflineSyncStatus>("online");
+
 /** True while the user is in the editor having come from the dashboard. */
 export const hasDashboardBackAtom = atom(false);
 

@@ -281,10 +281,11 @@ class Portal {
         },
       };
 
-      return this._broadcastSocketData(
-        data as SocketUpdateData,
-        true, // volatile
-      );
+      // not volatile (RD-631): the room server drops a volatile message
+      // whenever the receiver's socket is still writing the previous one, so
+      // with several people moving at once about a quarter of the positions
+      // were lost and the cursors jumped
+      return this._broadcastSocketData(data as SocketUpdateData);
     }
   };
 

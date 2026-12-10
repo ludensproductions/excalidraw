@@ -4,8 +4,13 @@ import {
   activeBoardAtom,
   appJotaiStore,
   autoSaveStatusAtom,
+  offlineSyncStatusAtom,
 } from "../app-jotai";
 import { dashboardState } from "../dashboardState";
+import {
+  OfflineBoardChangesStore,
+  withOfflineChanges,
+} from "../data/offlineBoardChanges";
 import {
   getAutoSaveDelay,
   getAutoSaveSceneData,
@@ -27,6 +32,18 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../data/DrawingsStore", () => ({
   DrawingsStore: { save: mocks.save },
 }));
+
+// RD-620 keeps failed saves in IndexedDB; fake-indexeddb waits on real
+// macrotasks that fake timers never run, so keep them in memory here
+vi.mock("idb-keyval", () => {
+  const data = new Map<string, unknown>();
+  return {
+    createStore: () => null,
+    get: async (key: string) => data.get(key),
+    set: async (key: string, value: unknown) => void data.set(key, value),
+    del: async (key: string) => void data.delete(key),
+  };
+});
 
 // the thumbnail is optional; jsdom can't draw it
 vi.mock("@excalidraw/excalidraw", async (importOriginal) => ({
@@ -204,9 +221,12 @@ describe("useAutoSaveBoard (RD-512)", () => {
     result.current.scheduleAutoSave(scene("first"));
     await tick(3000);
     result.current.scheduleAutoSave(scene("second"));
-    await tick(3000);
+    // RD-620: the retry 1 s after the failure already sends the last scene
+    await tick(1000);
     expect(savedIds()).toEqual([["first"], ["second"]]);
     finishSave[0]();
+    await tick(2000);
+    finishSave.forEach((finish) => finish());
     await tick();
     unmount();
   });
@@ -263,6 +283,111 @@ describe("useAutoSaveBoard status and max wait (RD-589)", () => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+    unmount();
+  });
+});
+
+describe("useAutoSaveBoard offline changes (RD-620)", () => {
+  const scene = (nonce: number) =>
+    ({
+      elements: [{ id: `el-${nonce}`, isDeleted: false, versionNonce: nonce }],
+      appState: { isLoading: false, viewBackgroundColor: "#fff" },
+      files: {},
+    } as unknown as AutoSaveSnapshot);
+  const setOnline = (online: boolean) =>
+    vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(online);
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    mocks.save.mockReset();
+    mocks.save.mockImplementation(async (_data, id) => ({ id, name: "B" }));
+    dashboardState.setAutoSaveSuppressed(false);
+    appJotaiStore.set(activeBoardAtom, { id: "board-off", name: "B" });
+    await OfflineBoardChangesStore.delete("board-off");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("keeps the scene offline and sends it when the connection returns", async () => {
+    setOnline(false);
+    mocks.save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { result, unmount } = renderHook(() => useAutoSaveBoard());
+    expect(appJotaiStore.get(offlineSyncStatusAtom)).toBe("offline");
+    result.current.scheduleAutoSave(scene(1));
+    result.current.scheduleAutoSave(scene(2));
+    await vi.advanceTimersByTimeAsync(3000);
+
+    expect(appJotaiStore.get(offlineSyncStatusAtom)).toBe("offline");
+    const kept = await OfflineBoardChangesStore.get("board-off");
+    expect(kept?.elements.map((el) => el.id)).toEqual(["el-2"]);
+    // no retries while the browser says it's offline
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+
+    setOnline(true);
+    window.dispatchEvent(new Event("online"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    expect(mocks.save.mock.calls[1][0].elements.map((el) => el.id)).toEqual([
+      "el-2",
+    ]);
+    expect(appJotaiStore.get(offlineSyncStatusAtom)).toBe("synced");
+    expect(await OfflineBoardChangesStore.get("board-off")).toBeUndefined();
+    unmount();
+  });
+
+  it("retries an unstable connection with a growing wait", async () => {
+    setOnline(true);
+    mocks.save
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { result, unmount } = renderHook(() => useAutoSaveBoard());
+    result.current.scheduleAutoSave(scene(1));
+    result.current.scheduleAutoSave(scene(2));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(appJotaiStore.get(offlineSyncStatusAtom)).toBe("reconnecting");
+
+    await vi.advanceTimersByTimeAsync(1000); // 1st retry, fails
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1); // 2nd retry after 2 s, works
+    expect(mocks.save).toHaveBeenCalledTimes(3);
+    expect(appJotaiStore.get(offlineSyncStatusAtom)).toBe("synced");
+    expect(await OfflineBoardChangesStore.get("board-off")).toBeUndefined();
+    unmount();
+  });
+
+  it("reopening the board brings back and sends what was left on the device", async () => {
+    setOnline(true);
+    await OfflineBoardChangesStore.set("board-off", {
+      elements: scene(7).elements,
+      files: {},
+      appState: { viewBackgroundColor: "#fff" },
+      savedAt: 1,
+    });
+    const record = await withOfflineChanges({
+      id: "board-off",
+      name: "B",
+      elements: [],
+      files: {},
+      appState: {},
+      thumbnail: null,
+      createdAt: 0,
+      updatedAt: 0,
+      collabLink: null,
+    });
+    expect(record.elements.map((el) => el.id)).toEqual(["el-7"]);
+
+    const { result, unmount } = renderHook(() => useAutoSaveBoard());
+    result.current.scheduleAutoSave(scene(7));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    expect(appJotaiStore.get(offlineSyncStatusAtom)).toBe("synced");
+    expect(await OfflineBoardChangesStore.get("board-off")).toBeUndefined();
     unmount();
   });
 });
