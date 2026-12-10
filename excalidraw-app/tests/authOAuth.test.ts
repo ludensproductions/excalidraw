@@ -31,6 +31,7 @@ vi.mock("../data/supabase", () => ({
       signOut: mocks.signOut,
       updateUser: mocks.updateUser,
     },
+    rpc: () => Promise.resolve({ data: false, error: null }),
     from: () => {
       let changes: { avatar: string } | null = null;
       const builder = {

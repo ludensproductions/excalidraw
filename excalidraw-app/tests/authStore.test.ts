@@ -222,8 +222,23 @@ describe("auth store password reset", () => {
     expect(supabaseMocks.signOut).toHaveBeenCalledWith({ scope: "others" });
   });
 
-  it("rejects registered emails before calling signup", async () => {
+  it("rejects banned emails before calling signup", async () => {
     supabaseMocks.rpc.mockResolvedValueOnce({ data: true, error: null });
+
+    await expect(
+      registerUser("Paloma", "paloma@example.com", "Password1!"),
+    ).rejects.toThrow("auth.errors.emailBanned");
+
+    expect(supabaseMocks.rpc).toHaveBeenCalledWith("is_email_banned", {
+      p_email: "paloma@example.com",
+    });
+    expect(supabaseMocks.signUp).not.toHaveBeenCalled();
+  });
+
+  it("rejects registered emails before calling signup", async () => {
+    supabaseMocks.rpc
+      .mockResolvedValueOnce({ data: false, error: null })
+      .mockResolvedValueOnce({ data: true, error: null });
 
     await expect(
       registerUser("Paloma", "paloma@example.com", "Password1!"),
@@ -237,6 +252,7 @@ describe("auth store password reset", () => {
 
   it("rejects taken usernames before calling signup", async () => {
     supabaseMocks.rpc
+      .mockResolvedValueOnce({ data: false, error: null })
       .mockResolvedValueOnce({ data: false, error: null })
       .mockResolvedValueOnce({ data: true, error: null });
 

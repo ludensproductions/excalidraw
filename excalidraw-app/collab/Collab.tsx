@@ -373,8 +373,12 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       this.getSceneElementsIncludingDeleted(),
     );
 
+    // a read-only member never saves the room, so its scene never counts as
+    // saved: asking "leave site?" blocked the reload that opens the edit
+    // link in the same tab (RD-658), and nothing of theirs can be lost
     if (
       this.isCollaborating() &&
+      !this.isReadOnly &&
       (this.fileManager.shouldPreventUnload(syncableElements) ||
         !isSavedToFirebase(this.portal, syncableElements))
     ) {
@@ -1933,6 +1937,8 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         username,
       });
       void this.portal.broadcastUsername(username);
+      // the owner's open "People on the board" reads the new name too (RD-588)
+      this.notifyMembersChanged();
     }
   };
 

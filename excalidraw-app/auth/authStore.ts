@@ -170,7 +170,7 @@ export function getPasswordResetResendWaitSeconds(email: string): number {
 }
 
 async function isRegistered(
-  fn: "is_email_registered" | "is_username_registered",
+  fn: "is_email_registered" | "is_username_registered" | "is_email_banned",
   args: Record<string, string>,
 ): Promise<boolean> {
   const { data, error } = await supabase.rpc(fn, args);
@@ -227,12 +227,19 @@ async function applySession(session: Session | null): Promise<void> {
 
   const u = session.user;
   const providers = u.app_metadata?.providers as string[] | undefined;
+  // providers stays ["discord"] even after "Forgot my password" sets one
+  // (RD-661): ask the database; providers only if it can't answer (0030)
+  const { data: hasPassword, error: hasPasswordError } = await supabase.rpc(
+    "my_account_has_password",
+  );
   const profile = await loadProfile(
     u.id,
     u.email ?? null,
     (u.user_metadata?.username as string | undefined) ?? null,
     u.created_at ?? null,
-    providers?.includes("email") ?? true,
+    hasPasswordError || typeof hasPassword !== "boolean"
+      ? providers?.includes("email") ?? true
+      : hasPassword,
   );
 
   if (profile.status !== "active") {
@@ -465,6 +472,11 @@ export async function registerUser(
   const trimmedUsername = normalizeUsername(username);
   const trimmedEmail = normalizeEmail(email);
 
+  // banned emails can't register again (0029)
+  if (await isRegistered("is_email_banned", { p_email: trimmedEmail })) {
+    throw new Error(t("auth.errors.emailBanned"));
+  }
+
   if (await isRegistered("is_email_registered", { p_email: trimmedEmail })) {
     throw new Error(t("auth.errors.emailAlreadyRegistered"));
   }
@@ -550,6 +562,14 @@ export async function loginUser(
       throw new Error(t("auth.errors.emailNotVerified"));
     }
     if (/invalid login|invalid credentials/i.test(error.message)) {
+      // a banned account's email no longer signs in (0029): say why
+      if (
+        await isRegistered("is_email_banned", {
+          p_email: normalizeEmail(email),
+        })
+      ) {
+        throw new Error(t("auth.errors.emailBanned"));
+      }
       throw new Error(t("auth.errors.invalidCredentials"));
     }
     throw new Error(translateErrorMessage(error.message));

@@ -19,6 +19,11 @@ const mocks = vi.hoisted(() => {
       Promise.resolve({ error: null }),
     ),
     signInWithPassword: vi.fn(),
+    // my_account_has_password (0030); an error falls back to providers
+    hasPassword: { data: null, error: { message: "missing" } } as {
+      data: boolean | null;
+      error: { message: string } | null;
+    },
   };
 });
 
@@ -38,6 +43,7 @@ vi.mock("../data/supabase", () => ({
       updateUser: mocks.updateUser,
       signInWithPassword: mocks.signInWithPassword,
     },
+    rpc: vi.fn(() => Promise.resolve(mocks.hasPassword)),
     from: () => {
       const builder = {
         select: () => builder,
@@ -83,6 +89,7 @@ describe("profile", () => {
       updated_at: "2026-09-18T12:00:00.000Z",
     });
     mocks.session.user.app_metadata = { providers: ["email"] };
+    mocks.hasPassword = { data: null, error: { message: "missing" } };
     mocks.updates.length = 0;
     mocks.updateError = null;
     mocks.updateUser.mockClear();
@@ -109,6 +116,19 @@ describe("profile", () => {
     mocks.session.user.app_metadata = { providers };
     const store = await loadStore();
     expect(store.getCurrentUser()?.hasPassword).toBe(expected);
+  });
+
+  it("an OAuth account that set a password can change it (RD-661)", async () => {
+    mocks.session.user.app_metadata = { providers: ["discord"] };
+    mocks.hasPassword = { data: true, error: null };
+    const store = await loadStore();
+    expect(store.getCurrentUser()?.hasPassword).toBe(true);
+  });
+
+  it("the database wins over an email provider without a password", async () => {
+    mocks.hasPassword = { data: false, error: null };
+    const store = await loadStore();
+    expect(store.getCurrentUser()?.hasPassword).toBe(false);
   });
 
   it("saves only what changed and notifies the app", async () => {

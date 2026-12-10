@@ -2038,3 +2038,389 @@ create policy "shared_board_members: self insert"
   );
 
 select pg_notify('pgrst', 'reload schema');
+
+-- 0029_disable_and_ban_users.sql
+-- User management: "disable" and "ban" now do different things.
+--   disabled: the account can't sign in and its email is freed, so a new
+--             account can be registered with it. profiles.email keeps the
+--             original address; auth.users gets a placeholder
+--             (<id>@disabled.invalid), which also makes password sign-in fail.
+--   banned:   same, plus the email goes to banned_emails: GoTrue refuses the
+--             account (banned_until) and no account can be created or moved
+--             to that email until an admin reactivates it.
+--   active:   restores the original email, unless another account already
+--             uses it (never two enabled accounts with the same email: the
+--             auth.users unique key plus profiles_active_email_key).
+-- Status only changes through set_user_status(), which keeps auth.users,
+-- profiles and banned_emails in step.
+
+create table if not exists public.banned_emails (
+  email      text primary key,
+  banned_by  uuid references auth.users (id) on delete set null,
+  banned_at  timestamptz not null default now()
+);
+
+alter table public.banned_emails enable row level security;
+
+drop policy if exists "banned_emails: read admin" on public.banned_emails;
+create policy "banned_emails: read admin"
+  on public.banned_emails for select
+  using (public.is_admin());
+
+create or replace function public.blocked_account_email(p_user_id uuid)
+returns text
+language sql
+immutable
+as $$
+  select p_user_id::text || '@disabled.invalid';
+$$;
+
+-- hard guard for sign-up (email or OAuth) and email changes
+create or replace function public.reject_banned_email()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.email is not null and exists (
+    select 1 from public.banned_emails where email = lower(btrim(new.email))
+  ) then
+    raise exception 'Email banned';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists auth_users_reject_banned_email on auth.users;
+create trigger auth_users_reject_banned_email
+  before insert or update of email on auth.users
+  for each row execute function public.reject_banned_email();
+
+create or replace function public.is_email_banned(p_email text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.banned_emails where email = lower(btrim(p_email))
+  );
+$$;
+
+revoke all on function public.is_email_banned(text) from public;
+grant execute on function public.is_email_banned(text) to anon, authenticated;
+
+-- status changes only through set_user_status (it sets this flag)
+create or replace function public.guard_profile_admin_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() = old.id
+     and (
+       new.role is distinct from old.role
+       or new.status is distinct from old.status
+     ) then
+    raise exception 'You cannot change your own role or status.';
+  end if;
+
+  if (
+    new.role is distinct from old.role
+    or new.status is distinct from old.status
+  ) and not public.is_admin() then
+    raise exception 'Only administrators can change role or status.';
+  end if;
+
+  if new.status is distinct from old.status
+     and coalesce(current_setting('app.user_status_change', true), '') <> 'on' then
+    raise exception 'Use set_user_status to change status.';
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.set_user_status(p_user_id uuid, p_status text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_profile public.profiles%rowtype;
+  v_email   text;
+begin
+  if not public.is_admin() then
+    raise exception 'Only administrators can change role or status.';
+  end if;
+  if p_user_id = auth.uid() then
+    raise exception 'You cannot change your own role or status.';
+  end if;
+  if p_status not in ('active', 'disabled', 'banned') then
+    raise exception 'Invalid status.';
+  end if;
+
+  select * into v_profile from public.profiles where id = p_user_id for update;
+  if not found then
+    raise exception 'User not found.';
+  end if;
+  v_email := lower(btrim(v_profile.email));
+
+  -- leaving "banned" (to active or disabled) lifts the email ban
+  if v_profile.status = 'banned' and p_status <> 'banned' then
+    delete from public.banned_emails where email = v_email;
+  end if;
+
+  if p_status = 'active' then
+    if exists (
+      select 1 from auth.users
+      where lower(email) = v_email and id <> p_user_id
+    ) then
+      raise exception 'Email already used by another account';
+    end if;
+    update auth.users
+    set email = v_email, banned_until = null
+    where id = p_user_id;
+  else
+    update auth.users
+    set email = public.blocked_account_email(p_user_id),
+        banned_until = case when p_status = 'banned' then 'infinity'::timestamptz end
+    where id = p_user_id;
+    -- sign out every device now instead of when the access token expires
+    delete from auth.sessions where user_id = p_user_id;
+    if p_status = 'banned' then
+      insert into public.banned_emails (email, banned_by)
+      values (v_email, auth.uid())
+      on conflict (email) do nothing;
+    end if;
+  end if;
+
+  perform set_config('app.user_status_change', 'on', true);
+  update public.profiles set status = p_status where id = p_user_id;
+  perform set_config('app.user_status_change', 'off', true);
+end;
+$$;
+
+revoke all on function public.set_user_status(uuid, text) from public, anon;
+grant execute on function public.set_user_status(uuid, text) to authenticated;
+
+-- accounts disabled or banned before this migration: free/ban their emails
+insert into public.banned_emails (email)
+select lower(btrim(p.email))
+from public.profiles p
+where p.status = 'banned' and p.email is not null
+on conflict (email) do nothing;
+
+update auth.users u
+set email = public.blocked_account_email(u.id),
+    banned_until = case when p.status = 'banned' then 'infinity'::timestamptz end
+from public.profiles p
+where p.id = u.id
+  and p.status <> 'active'
+  and u.email is distinct from public.blocked_account_email(u.id);
+
+-- one email per enabled account; a disabled/banned profile keeps its old
+-- email without blocking a new account (0001 made email unique for all)
+alter table public.profiles drop constraint if exists profiles_email_key;
+
+create unique index if not exists profiles_active_email_key
+  on public.profiles (lower(email))
+  where status = 'active';
+
+select pg_notify('pgrst', 'reload schema');
+
+
+-- 0030_my_account_has_password.sql
+-- An account created with Discord or Microsoft can set a password with
+-- "Forgot my password", but GoTrue keeps app_metadata.providers as the
+-- OAuth provider only, so the profile kept saying the password is managed
+-- externally (RD-661). The password itself is the source of truth.
+
+create or replace function public.my_account_has_password()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, auth
+as $$
+  select coalesce(
+    (select u.encrypted_password is not null and u.encrypted_password <> ''
+     from auth.users u
+     where u.id = auth.uid()),
+    false
+  );
+$$;
+
+revoke all on function public.my_account_has_password() from public, anon;
+grant execute on function public.my_account_has_password() to authenticated;
+
+select pg_notify('pgrst', 'reload schema');
+
+
+-- 0031_copy_comments_with_board_names.sql
+-- In a live collaboration the comments show each person's name on the board
+-- ("Tu nombre"), but stopping it copied the name the comment was written
+-- with, so someone who renamed showed up under two names (RD-588). The copy
+-- now takes the name the person has on the board when it closes.
+
+create or replace function public.copy_shared_board_comments_to_board(
+  p_shared_board_id uuid,
+  p_board_id        uuid
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_copied  integer;
+begin
+  if v_user_id is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  if not exists (
+    select 1
+    from public.boards b
+    where b.id = p_board_id
+      and b.owner_id = v_user_id
+  ) then
+    raise exception 'Only the owner of the board can copy comments into it.';
+  end if;
+
+  if not exists (
+    select 1
+    from public.shared_boards sb
+    where sb.id = p_shared_board_id
+      and (
+        sb.created_by = v_user_id
+        or public.is_shared_board_member(sb.id)
+      )
+  ) then
+    raise exception 'Only members of the shared board can copy its comments.';
+  end if;
+
+  insert into public.board_comments (
+    board_id,
+    owner_id,
+    author_name,
+    body,
+    element_ids,
+    created_at,
+    updated_at
+  )
+  select
+    p_board_id,
+    c.owner_id,
+    coalesce(nullif(btrim(m.username), ''), c.author_name),
+    c.body,
+    c.element_ids,
+    c.created_at,
+    c.updated_at
+  from public.shared_board_comments c
+  left join public.shared_board_members m
+    on m.board_id = c.shared_board_id
+   and m.user_id = c.owner_id
+  where c.shared_board_id = p_shared_board_id
+    and not exists (
+      select 1
+      from public.board_comments existing
+      where existing.board_id = p_board_id
+        and existing.owner_id = c.owner_id
+        and existing.created_at = c.created_at
+        and existing.body = c.body
+    );
+
+  get diagnostics v_copied = row_count;
+  return v_copied;
+end;
+$$;
+
+revoke all on function public.copy_shared_board_comments_to_board(uuid, uuid) from public, anon;
+grant execute on function public.copy_shared_board_comments_to_board(uuid, uuid) to authenticated;
+
+select pg_notify('pgrst', 'reload schema');
+
+-- Starting a collaboration copies the board's comments into the room
+-- (RD-646), but it was a plain insert: shared_board_comments only lets people
+-- insert their own, so a board with someone else's comments (copied back
+-- from an earlier collaboration) failed whole and the room showed none
+-- (RD-588, 7-dic). The copy runs here, for the owner of both boards.
+
+create or replace function public.copy_board_comments_to_shared_board(
+  p_board_id        uuid,
+  p_shared_board_id uuid
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_copied  integer;
+begin
+  if v_user_id is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  if not exists (
+    select 1
+    from public.boards b
+    where b.id = p_board_id
+      and b.owner_id = v_user_id
+  ) then
+    raise exception 'Only the owner of the board can copy its comments.';
+  end if;
+
+  if not exists (
+    select 1
+    from public.shared_boards sb
+    where sb.id = p_shared_board_id
+      and sb.created_by = v_user_id
+  ) then
+    raise exception 'Only the owner of the shared board can copy comments into it.';
+  end if;
+
+  insert into public.shared_board_comments (
+    shared_board_id,
+    owner_id,
+    author_name,
+    body,
+    element_ids,
+    created_at,
+    updated_at
+  )
+  select
+    p_shared_board_id,
+    c.owner_id,
+    c.author_name,
+    c.body,
+    c.element_ids,
+    c.created_at,
+    c.updated_at
+  from public.board_comments c
+  where c.board_id = p_board_id
+    and not exists (
+      select 1
+      from public.shared_board_comments existing
+      where existing.shared_board_id = p_shared_board_id
+        and existing.owner_id = c.owner_id
+        and existing.created_at = c.created_at
+        and existing.body = c.body
+    );
+
+  get diagnostics v_copied = row_count;
+  return v_copied;
+end;
+$$;
+
+revoke all on function public.copy_board_comments_to_shared_board(uuid, uuid) from public, anon;
+grant execute on function public.copy_board_comments_to_shared_board(uuid, uuid) to authenticated;
+
+select pg_notify('pgrst', 'reload schema');

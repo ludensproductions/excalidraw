@@ -58,12 +58,11 @@ export const UserManagementStore = {
 
   async updateProfile(
     id: string,
-    patch: Partial<Pick<ManagedUserProfile, "username" | "role" | "status">>,
+    patch: Partial<Pick<ManagedUserProfile, "username" | "role">>,
   ): Promise<ManagedUserProfile> {
     const payload: Partial<{
       username: string;
       role: UserRole;
-      status: UserStatus;
     }> = {};
 
     if (typeof patch.username === "string") {
@@ -71,9 +70,6 @@ export const UserManagementStore = {
     }
     if (patch.role) {
       payload.role = patch.role;
-    }
-    if (patch.status) {
-      payload.status = patch.status;
     }
 
     const { data, error } = await supabase
@@ -85,6 +81,30 @@ export const UserManagementStore = {
 
     if (error) {
       throwStoreError(error.message);
+    }
+
+    return mapRow(data as ProfileRow);
+  },
+
+  // disabling frees the email, banning blocks it, activating restores it
+  // (0029_disable_and_ban_users.sql); the database keeps auth and profile
+  // in step, so the status never changes with a plain update
+  async setStatus(id: string, status: UserStatus): Promise<ManagedUserProfile> {
+    const { error } = await supabase.rpc("set_user_status", {
+      p_user_id: id,
+      p_status: status,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
+
+    const { data, error: readError } = await supabase
+      .from("profiles")
+      .select(USER_COLUMNS)
+      .eq("id", id)
+      .single();
+    if (readError) {
+      throwStoreError(readError.message);
     }
 
     return mapRow(data as ProfileRow);

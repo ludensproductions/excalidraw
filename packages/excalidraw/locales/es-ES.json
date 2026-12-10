@@ -862,6 +862,19 @@
     "createBoardConfirm": "Crear tablero",
     "enterBoardNameCreate": "Ponle un nombre al tablero para poder crearlo.",
     "userManagement": "Gestión de usuarios",
+    "usersSubtitle": "Revisa las cuentas, sus roles y el acceso a la app.",
+    "searchUsers": "Buscar por nombre o correo",
+    "noUsersMatch": "Ningún usuario coincide con la búsqueda.",
+    "usersFilterAll": "Total",
+    "usersFilterAdmins": "Admins",
+    "usersFilterActive": "Activos",
+    "usersFilterInactive": "Inactivos",
+    "usersAllRoles": "Todos los roles",
+    "usersAllStatuses": "Todos los estados",
+    "usersClearFilters": "Limpiar filtros",
+    "usersPageInfo": "Mostrando {{from}}–{{to}} de {{total}}",
+    "usersPreviousPage": "Página anterior",
+    "usersNextPage": "Página siguiente",
     "refreshUsers": "Actualizar usuarios",
     "loadingUsers": "Cargando usuarios...",
     "errorLoadingUsers": "Error al cargar usuarios:",
@@ -877,6 +890,10 @@
     "makeUser": "Hacer usuario",
     "activateUser": "Activar usuario",
     "disableUser": "Deshabilitar usuario",
+    "disableUserConfirm": "La cuenta no podrá iniciar sesión. Su correo queda libre, así que se puede registrar una cuenta nueva con él.",
+    "banUserConfirm": "La cuenta no podrá iniciar sesión y el correo {{email}} quedará bloqueado: nadie podrá registrarse con él hasta que un admin reactive la cuenta.",
+    "activateUserConfirm": "La cuenta recupera su correo ({{email}}) y puede volver a iniciar sesión.",
+    "activateBannedUserConfirm": "Se quita el baneo de {{email}} y la cuenta puede volver a iniciar sesión.",
     "banUser": "Banear usuario",
     "cannotManageCurrentUser": "Acción no permitida",
     "cannotManageCurrentUserText": "Por seguridad, no puedes cambiar tu propio rol o estado desde este panel.",
@@ -1002,6 +1019,7 @@
       "passwordResetResendTooSoon": "Espera {{seconds}} segundos antes de solicitar otro correo de recuperación.",
       "invalidRecoveryLink": "El enlace de recuperación no es válido o expiró.",
       "passwordUpdatedButLoginFailed": "Contraseña actualizada, pero no se pudo iniciar sesión.",
+      "emailBanned": "Este correo está baneado. No puede iniciar sesión ni registrarse.",
       "accountDisabled": "Esta cuenta está deshabilitada.",
       "accountBanned": "Esta cuenta fue baneada."
     }
@@ -1073,6 +1091,8 @@
     "missingToken": "Falta el token de autorización.",
     "tokenVerifyFailed": "No se pudo validar la autorización.",
     "exportFailed": "No se pudo exportar el tablero.",
+    "emailUsedByAnotherAccount": "Otra cuenta habilitada ya usa este correo. Deshabilita o banea esa cuenta primero.",
+    "emailBanned": "Este correo está baneado y no se puede usar.",
     "createAccountFailed": "No se pudo crear la cuenta. Si este correo ya está registrado, inicia sesión o recupera tu contraseña."
   }
 }

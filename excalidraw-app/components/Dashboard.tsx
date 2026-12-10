@@ -16,7 +16,6 @@ import {
   faArrowDownZA,
   faArrowUpWideShort,
   faArrowsRotate,
-  faCheck,
   faMagnifyingGlass,
   faMoon,
   faPenToSquare,
@@ -28,8 +27,6 @@ import {
   faTrashCan,
   faUser,
   faUserPen,
-  faUserShield,
-  faUserSlash,
   faUsersGear,
 } from "@fortawesome/free-solid-svg-icons";
 import {
@@ -67,6 +64,7 @@ import { useHandleAppTheme } from "../useHandleAppTheme";
 import { PageLanguageSelect } from "../app-language/LanguageList";
 
 import { ProfileDialog } from "./ProfileDialog";
+import { UserManagementPanel } from "./UserManagementPanel";
 
 import "./Dashboard.scss";
 
@@ -111,117 +109,6 @@ const PencilIcon = () => (
     <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
   </svg>
 );
-
-const getUserStatusLabel = (status: UserStatus): string => {
-  switch (status) {
-    case "active":
-      return t("app.userStatusActive");
-    case "disabled":
-      return t("app.userStatusDisabled");
-    case "banned":
-      return t("app.userStatusBanned");
-    default:
-      return status;
-  }
-};
-
-const getUserRoleLabel = (role: UserRole): string => {
-  return role === "admin" ? t("app.userRoleAdmin") : t("app.userRoleUser");
-};
-
-const getStatusPalette = (
-  status: UserStatus,
-  isDark: boolean,
-): { background: string; color: string; borderColor: string } => {
-  if (status === "active") {
-    return {
-      background: isDark ? "#143223" : "#dcfce7",
-      color: isDark ? "#86efac" : "#166534",
-      borderColor: isDark ? "#166534" : "#86efac",
-    };
-  }
-  if (status === "disabled") {
-    return {
-      background: isDark ? "#2e2e4a" : "#f3f4f6",
-      color: isDark ? "#d1d5db" : "#4b5563",
-      borderColor: isDark ? "#4b5563" : "#d1d5db",
-    };
-  }
-  return {
-    background: isDark ? "#321718" : "#fee2e2",
-    color: isDark ? "#fca5a5" : "#991b1b",
-    borderColor: isDark ? "#7f1d1d" : "#fca5a5",
-  };
-};
-
-const getRolePalette = (
-  role: UserRole,
-  isDark: boolean,
-): { background: string; color: string; borderColor: string } => {
-  if (role === "admin") {
-    return {
-      background: isDark ? "#1f2457" : "#e0e7ff",
-      color: isDark ? "#a5b4fc" : "#3730a3",
-      borderColor: isDark ? "#4338ca" : "#a5b4fc",
-    };
-  }
-  return {
-    background: isDark ? "#1f2937" : "#f8fafc",
-    color: isDark ? "#cbd5e1" : "#475569",
-    borderColor: isDark ? "#475569" : "#cbd5e1",
-  };
-};
-
-const getActionButtonStyle = (
-  tone: "primary" | "neutral" | "danger" | "success",
-  isDark: boolean,
-): React.CSSProperties => {
-  if (tone === "primary") {
-    return {
-      background: "#6965db",
-      color: "#ffffff",
-      border: "none",
-    };
-  }
-
-  if (tone === "danger") {
-    return {
-      background: isDark ? "#321718" : "#fff1f2",
-      color: isDark ? "#fca5a5" : "#b91c1c",
-      border: `1px solid ${isDark ? "#7f1d1d" : "#fecdd3"}`,
-    };
-  }
-
-  if (tone === "success") {
-    return {
-      background: isDark ? "#132a1c" : "#f0fdf4",
-      color: isDark ? "#86efac" : "#15803d",
-      border: `1px solid ${isDark ? "#14532d" : "#bbf7d0"}`,
-    };
-  }
-
-  return {
-    background: "transparent",
-    color: isDark ? "#d1d5db" : "#374151",
-    border: `1px solid ${isDark ? "#4b5563" : "#d1d5db"}`,
-  };
-};
-
-const getActionIconButtonStyle = (
-  tone: "primary" | "neutral" | "danger" | "success",
-  isDark: boolean,
-): React.CSSProperties => ({
-  ...getActionButtonStyle(tone, isDark),
-  width: "2.5rem",
-  height: "2.5rem",
-  padding: 0,
-  borderRadius: "999px",
-  cursor: "pointer",
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontSize: "1rem",
-});
 
 const loadSharedBoardFiles = async (
   board: SharedBoard,
@@ -554,7 +441,7 @@ type RecentItem =
   | { type: "shared"; board: SharedBoard; updatedAt: number };
 
 // case- and accent-insensitive, so "diseno" finds "Diseño"
-const normalizeSearchText = (text: string) =>
+export const normalizeSearchText = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 const getRoomIdFromCollabLink = (link: string | null): string | null => {
@@ -581,7 +468,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [managedUsers, setManagedUsers] = useState<ManagedUserProfile[]>([]);
   const [usersLoading, setUsersLoading] = useState(false);
   const [usersError, setUsersError] = useState<string | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [sharedBoardPreviews, setSharedBoardPreviews] = useState<
     Record<string, string | null>
   >({});
@@ -673,12 +559,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     try {
       const profiles = await UserManagementStore.getAll();
       setManagedUsers(profiles);
-      setSelectedUserId((prev) => {
-        if (prev && profiles.some((profile) => profile.id === prev)) {
-          return prev;
-        }
-        return profiles[0]?.id ?? null;
-      });
     } catch (error) {
       setUsersError(getErrorMessage(error));
     } finally {
@@ -1303,9 +1183,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
       banned: t("app.banUser"),
     };
 
+    const explanation =
+      nextStatus === "disabled"
+        ? t("app.disableUserConfirm")
+        : nextStatus === "banned"
+        ? t("app.banUserConfirm", { email: profile.email })
+        : profile.status === "banned"
+        ? t("app.activateBannedUserConfirm", { email: profile.email })
+        : t("app.activateUserConfirm", { email: profile.email });
+
     const confirmed = await appDialog.confirm({
       title: titleByStatus[nextStatus],
-      text: `${t("app.user")}: ${profile.username}`,
+      text: `${t("app.user")}: ${profile.username}. ${explanation}`,
       confirmButtonText: t("app.confirm"),
       danger: nextStatus !== "active",
     });
@@ -1315,20 +1204,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
 
     try {
-      const updated = await UserManagementStore.updateProfile(profile.id, {
-        status: nextStatus,
-      });
+      const updated = await UserManagementStore.setStatus(
+        profile.id,
+        nextStatus,
+      );
       syncManagedUser(updated);
       void appDialog.toast({ title: t("app.userUpdatedSuccessfully") });
     } catch (error) {
       await appDialog.error(t("app.userActionFailed"), getErrorMessage(error));
     }
   };
-
-  const selectedManagedUser =
-    managedUsers.find((profile) => profile.id === selectedUserId) ??
-    managedUsers[0] ??
-    null;
 
   const searchQuery = normalizeSearchText(search);
   const matchesSearch = (name: string) =>
@@ -1398,10 +1283,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
     </div>
   );
 
-  const panelBackground = isDark ? "#1e1e2e" : "#ffffff";
-  const panelBorder = isDark ? "#2e2e4a" : "#e5e7eb";
-  const secondaryBackground = isDark ? "#242436" : "#f8fafc";
-  const titleColor = isDark ? "#e1e1f0" : "#1a1a2e";
   const mutedColor = isDark ? "#9ca3af" : "#6b7280";
 
   return (
@@ -1575,427 +1456,24 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </label>
         )}
         {activeTab === "users" ? (
-          <>
-            <div className="dashboard__section-header">
-              <h2>
-                {t("app.userManagement")}
-                {!usersLoading && managedUsers.length > 0 && (
-                  <span
-                    style={{
-                      fontSize: "0.875rem",
-                      fontWeight: 400,
-                      color: mutedColor,
-                      marginLeft: "0.5rem",
-                    }}
-                  >
-                    ({managedUsers.length})
-                  </span>
-                )}
-              </h2>
-              <button
-                className="dashboard__shared-refresh"
-                onClick={() => {
-                  void fetchUsers();
-                }}
-                disabled={usersLoading}
-                title={t("app.refreshUsers")}
-                aria-label={t("app.refreshUsers")}
-              >
-                <FontAwesomeIcon
-                  icon={faArrowsRotate}
-                  className={`dashboard__shared-refresh-icon${
-                    usersLoading
-                      ? " dashboard__shared-refresh-icon--spinning"
-                      : ""
-                  }`}
-                />
-              </button>
-            </div>
-            {usersError && (
-              <div className="dashboard__shared-error">
-                <strong>{t("app.errorLoadingUsers")}</strong> {usersError}
-              </div>
-            )}
-            {usersLoading ? (
-              <div className="dashboard__loading">
-                <p>{t("app.loadingUsers")}</p>
-              </div>
-            ) : managedUsers.length === 0 ? (
-              <div className="dashboard__empty">
-                <p>{t("app.noUsers")}</p>
-              </div>
-            ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns:
-                    "repeat(auto-fit, minmax(min(320px, 100%), 1fr))",
-                  gap: "1.25rem",
-                  alignItems: "start",
-                }}
-              >
-                <div
-                  style={{
-                    background: panelBackground,
-                    border: `1.5px solid ${panelBorder}`,
-                    borderRadius: "12px",
-                    padding: "0.75rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "0.5rem",
-                  }}
-                >
-                  {managedUsers.map((profile) => {
-                    const selected = profile.id === selectedManagedUser?.id;
-                    const rolePalette = getRolePalette(profile.role, isDark);
-                    const statusPalette = getStatusPalette(
-                      profile.status,
-                      isDark,
-                    );
-                    return (
-                      <button
-                        key={profile.id}
-                        type="button"
-                        onClick={() => setSelectedUserId(profile.id)}
-                        style={{
-                          textAlign: "left",
-                          width: "100%",
-                          padding: "0.85rem",
-                          borderRadius: "10px",
-                          border: `1.5px solid ${
-                            selected ? "#6965db" : panelBorder
-                          }`,
-                          background: selected
-                            ? isDark
-                              ? "#1e1e4a"
-                              : "#f5f3ff"
-                            : secondaryBackground,
-                          color: titleColor,
-                          cursor: "pointer",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: "0.55rem",
-                        }}
-                      >
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: "0.95rem" }}>
-                            {profile.username}
-                          </div>
-                          <div
-                            style={{
-                              color: mutedColor,
-                              fontSize: "0.8rem",
-                              marginTop: "0.2rem",
-                              wordBreak: "break-word",
-                            }}
-                          >
-                            {profile.email}
-                          </div>
-                        </div>
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "0.45rem",
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          <span
-                            style={{
-                              ...rolePalette,
-                              borderWidth: "1px",
-                              borderStyle: "solid",
-                              borderRadius: "999px",
-                              padding: "0.18rem 0.55rem",
-                              fontSize: "0.72rem",
-                              fontWeight: 700,
-                            }}
-                          >
-                            {getUserRoleLabel(profile.role)}
-                          </span>
-                          <span
-                            style={{
-                              ...statusPalette,
-                              borderWidth: "1px",
-                              borderStyle: "solid",
-                              borderRadius: "999px",
-                              padding: "0.18rem 0.55rem",
-                              fontSize: "0.72rem",
-                              fontWeight: 700,
-                            }}
-                          >
-                            {getUserStatusLabel(profile.status)}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {selectedManagedUser && (
-                  <div
-                    style={{
-                      background: panelBackground,
-                      border: `1.5px solid ${panelBorder}`,
-                      borderRadius: "12px",
-                      padding: "1rem",
-                      color: titleColor,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        gap: "1rem",
-                        alignItems: "flex-start",
-                        flexWrap: "wrap",
-                        marginBottom: "1rem",
-                      }}
-                    >
-                      <div>
-                        <h3
-                          style={{
-                            margin: 0,
-                            fontSize: "1.1rem",
-                            fontWeight: 700,
-                          }}
-                        >
-                          {selectedManagedUser.username}
-                        </h3>
-                        <p
-                          style={{
-                            margin: "0.35rem 0 0",
-                            color: mutedColor,
-                            fontSize: "0.9rem",
-                            wordBreak: "break-word",
-                          }}
-                        >
-                          {selectedManagedUser.email}
-                        </p>
-                      </div>
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "0.45rem",
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <span
-                          style={{
-                            ...getRolePalette(selectedManagedUser.role, isDark),
-                            borderWidth: "1px",
-                            borderStyle: "solid",
-                            borderRadius: "999px",
-                            padding: "0.18rem 0.55rem",
-                            fontSize: "0.72rem",
-                            fontWeight: 700,
-                          }}
-                        >
-                          {getUserRoleLabel(selectedManagedUser.role)}
-                        </span>
-                        <span
-                          style={{
-                            ...getStatusPalette(
-                              selectedManagedUser.status,
-                              isDark,
-                            ),
-                            borderWidth: "1px",
-                            borderStyle: "solid",
-                            borderRadius: "999px",
-                            padding: "0.18rem 0.55rem",
-                            fontSize: "0.72rem",
-                            fontWeight: 700,
-                          }}
-                        >
-                          {getUserStatusLabel(selectedManagedUser.status)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(auto-fit, minmax(220px, 1fr))",
-                        gap: "0.85rem",
-                      }}
-                    >
-                      {[
-                        [
-                          t("auth.fields.username"),
-                          selectedManagedUser.username,
-                        ],
-                        [t("app.userEmail"), selectedManagedUser.email],
-                        [
-                          t("app.userRole"),
-                          getUserRoleLabel(selectedManagedUser.role),
-                        ],
-                        [
-                          t("app.userStatus"),
-                          getUserStatusLabel(selectedManagedUser.status),
-                        ],
-                        [
-                          t("app.userJoined"),
-                          formatDate(selectedManagedUser.createdAt),
-                        ],
-                        [
-                          t("app.userLastUpdate"),
-                          formatDate(selectedManagedUser.updatedAt),
-                        ],
-                      ].map(([label, value]) => (
-                        <div
-                          key={String(label)}
-                          style={{
-                            background: secondaryBackground,
-                            border: `1px solid ${panelBorder}`,
-                            borderRadius: "10px",
-                            padding: "0.75rem",
-                          }}
-                        >
-                          <div
-                            style={{
-                              fontSize: "0.75rem",
-                              color: mutedColor,
-                              marginBottom: "0.35rem",
-                            }}
-                          >
-                            {label}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "0.9rem",
-                              fontWeight: 600,
-                              wordBreak: "break-word",
-                            }}
-                          >
-                            {value}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <p
-                      style={{
-                        margin: "1rem 0 0",
-                        fontSize: "0.85rem",
-                        color: mutedColor,
-                      }}
-                    >
-                      {t("app.userEmailReadOnlyHint")}
-                    </p>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: "0.65rem",
-                        marginTop: "1rem",
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void handleEditManagedUsername(selectedManagedUser);
-                        }}
-                        title={t("app.editUsername")}
-                        aria-label={t("app.editUsername")}
-                        style={{
-                          ...getActionIconButtonStyle("primary", isDark),
-                        }}
-                      >
-                        <FontAwesomeIcon icon={faPenToSquare} />
-                      </button>
-
-                      {selectedManagedUser.role === "admin" ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleManagedRoleChange(
-                              selectedManagedUser,
-                              "user",
-                            );
-                          }}
-                          title={t("app.makeUser")}
-                          aria-label={t("app.makeUser")}
-                          style={{
-                            ...getActionIconButtonStyle("neutral", isDark),
-                          }}
-                        >
-                          <FontAwesomeIcon icon={faUser} />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleManagedRoleChange(
-                              selectedManagedUser,
-                              "admin",
-                            );
-                          }}
-                          title={t("app.makeAdmin")}
-                          aria-label={t("app.makeAdmin")}
-                          style={{
-                            ...getActionIconButtonStyle("neutral", isDark),
-                          }}
-                        >
-                          <FontAwesomeIcon icon={faUserShield} />
-                        </button>
-                      )}
-
-                      {selectedManagedUser.status !== "active" && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleManagedStatusChange(
-                              selectedManagedUser,
-                              "active",
-                            );
-                          }}
-                          title={t("app.activateUser")}
-                          aria-label={t("app.activateUser")}
-                          style={{
-                            ...getActionIconButtonStyle("success", isDark),
-                          }}
-                        >
-                          <FontAwesomeIcon icon={faCheck} />
-                        </button>
-                      )}
-
-                      {selectedManagedUser.status !== "disabled" && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleManagedStatusChange(
-                              selectedManagedUser,
-                              "disabled",
-                            );
-                          }}
-                          title={t("app.disableUser")}
-                          aria-label={t("app.disableUser")}
-                          style={{
-                            ...getActionIconButtonStyle("danger", isDark),
-                          }}
-                        >
-                          <FontAwesomeIcon icon={faUserSlash} />
-                        </button>
-                      )}
-                    </div>
-
-                    {selectedManagedUser.id === user.id && (
-                      <p
-                        style={{
-                          margin: "0.9rem 0 0",
-                          color: mutedColor,
-                          fontSize: "0.85rem",
-                        }}
-                      >
-                        {t("app.cannotManageCurrentUserText")}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </>
+          <UserManagementPanel
+            users={managedUsers}
+            loading={usersLoading}
+            error={usersError}
+            currentUserId={user.id}
+            onRefresh={() => {
+              void fetchUsers();
+            }}
+            onEditUsername={(profile) => {
+              void handleEditManagedUsername(profile);
+            }}
+            onRoleChange={(profile, role) => {
+              void handleManagedRoleChange(profile, role);
+            }}
+            onStatusChange={(profile, status) => {
+              void handleManagedStatusChange(profile, status);
+            }}
+          />
         ) : activeTab === "shared" ? (
           <>
             <div className="dashboard__section-header">

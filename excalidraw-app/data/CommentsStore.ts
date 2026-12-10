@@ -124,39 +124,20 @@ export const CommentsStore = {
   /**
    * Copies a personal board's comments into the shared board created from it,
    * keeping author and dates, so starting a collaboration doesn't hide them
-   * (RD-646). The personal board keeps its own copy.
+   * (RD-646). The personal board keeps its own copy. It runs in the database:
+   * the board may hold other people's comments, which RLS won't let the
+   * owner insert (RD-588).
    */
   async copyBoardToShared(
     boardId: string,
     sharedBoardId: string,
   ): Promise<void> {
-    const { data, error } = await supabase
-      .from("board_comments")
-      .select("*")
-      .eq("board_id", boardId)
-      .order("created_at", { ascending: true });
+    const { error } = await supabase.rpc(
+      "copy_board_comments_to_shared_board",
+      { p_board_id: boardId, p_shared_board_id: sharedBoardId },
+    );
     if (error) {
       throwStoreError(error.message);
-    }
-    if (!data?.length) {
-      return;
-    }
-
-    const { error: insertError } = await supabase
-      .from("shared_board_comments")
-      .insert(
-        data.map((row) => ({
-          shared_board_id: sharedBoardId,
-          owner_id: row.owner_id,
-          author_name: row.author_name,
-          body: row.body,
-          element_ids: row.element_ids ?? [],
-          created_at: row.created_at,
-          updated_at: row.updated_at,
-        })),
-      );
-    if (insertError) {
-      throwStoreError(insertError.message);
     }
   },
 

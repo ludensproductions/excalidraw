@@ -862,6 +862,19 @@
     "createBoardConfirm": "Create board",
     "enterBoardNameCreate": "Give the board a name to create it.",
     "userManagement": "User management",
+    "usersSubtitle": "Review accounts, roles and access to the app.",
+    "searchUsers": "Search by name or email",
+    "noUsersMatch": "No users match your search.",
+    "usersFilterAll": "Total",
+    "usersFilterAdmins": "Admins",
+    "usersFilterActive": "Active",
+    "usersFilterInactive": "Inactive",
+    "usersAllRoles": "All roles",
+    "usersAllStatuses": "All statuses",
+    "usersClearFilters": "Clear filters",
+    "usersPageInfo": "Showing {{from}}–{{to}} of {{total}}",
+    "usersPreviousPage": "Previous page",
+    "usersNextPage": "Next page",
     "refreshUsers": "Refresh users",
     "loadingUsers": "Loading users...",
     "errorLoadingUsers": "Error loading users:",
@@ -877,6 +890,10 @@
     "makeUser": "Make user",
     "activateUser": "Activate user",
     "disableUser": "Disable user",
+    "disableUserConfirm": "The account won't be able to sign in. Its email is freed, so a new account can be registered with it.",
+    "banUserConfirm": "The account won't be able to sign in and the email {{email}} is blocked: nobody can register with it until an admin reactivates the account.",
+    "activateUserConfirm": "The account gets its email ({{email}}) back and can sign in again.",
+    "activateBannedUserConfirm": "The ban on {{email}} is lifted and the account can sign in again.",
     "banUser": "Ban user",
     "cannotManageCurrentUser": "Action not allowed",
     "cannotManageCurrentUserText": "For safety, you cannot change your own role or status from this panel.",
@@ -1002,6 +1019,7 @@
       "passwordResetResendTooSoon": "Wait {{seconds}} seconds before requesting another recovery email.",
       "invalidRecoveryLink": "The recovery link is invalid or expired.",
       "passwordUpdatedButLoginFailed": "Password updated, but sign in failed.",
+      "emailBanned": "This email is banned. It can't sign in or register.",
       "accountDisabled": "This account is disabled.",
       "accountBanned": "This account has been banned."
     }
@@ -1073,6 +1091,8 @@
     "missingToken": "The authorization token is missing.",
     "tokenVerifyFailed": "Couldn't validate the authorization.",
     "exportFailed": "Couldn't export the scene.",
+    "emailUsedByAnotherAccount": "Another enabled account already uses this email. Disable or ban that account first.",
+    "emailBanned": "This email is banned and can't be used.",
     "createAccountFailed": "Couldn't create the account. If this email is already registered, sign in or recover your password."
   }
 }

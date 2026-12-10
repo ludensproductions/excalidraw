@@ -147,6 +147,8 @@ type ServerErrorKey = keyof typeof fallbackLangData.serverErrors;
 const ERROR_TRANSLATIONS: Array<[RegExp, ServerErrorKey]> = [
   [/cannot change your own role/i, "cannotChangeOwnRole"],
   [/only administrators can change/i, "onlyAdminsCanChangeRole"],
+  [/email already used by another account/i, "emailUsedByAnotherAccount"],
+  [/email banned/i, "emailBanned"],
   [/only the owner can close/i, "onlyOwnerCanClose"],
   [/not a member of this shared board/i, "notSharedBoardMember"],
   [
