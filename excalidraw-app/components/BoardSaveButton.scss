@@ -228,6 +228,25 @@
   }
 }
 
+// RD-580: on phones keep a gap between both groups and let the board name
+// shrink (ellipsis) instead of pushing the right buttons off screen
+.excalidraw.excalidraw--mobile {
+  .App-toolbar-content {
+    gap: 0.5rem;
+  }
+
+  .excalidraw-ui-top-left,
+  .dashboard-back-row {
+    min-width: 0;
+  }
+
+  .excalidraw-ui-top-right,
+  .main-menu-trigger,
+  .dashboard-back-btn {
+    flex-shrink: 0;
+  }
+}
+
 // phone top bar: copy, share and sidebar buttons share one size
 .excalidraw.excalidraw--mobile .excalidraw-ui-top-right {
   .board-copy-btn--icon,
