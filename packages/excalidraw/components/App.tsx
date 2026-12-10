@@ -643,11 +643,17 @@ class App extends React.Component<AppProps, AppState> {
   private iFrameRefs = new Map<ExcalidrawElement["id"], HTMLIFrameElement>();
   /**
    * Indicates whether the embeddable's url has been validated for rendering.
-   * If value not set, indicates that the validation is pending.
-   * Initially or on url change the flag is not reset so that we can guarantee
-   * the validation came from a trusted source (the editor).
+   * If value not set, indicates that the validation is pending. A url
+   * changed outside the link editor (by a collaborator) is validated again
+   * with the same validator, see embedsValidatedLinks.
    **/
   private embedsValidationStatus: EmbedsValidationStatus = new Map();
+  /** the link each status was computed for: a collaborator's embed arrives
+   * without a link and gets it later, which must be validated again (RD-632) */
+  private embedsValidatedLinks = new Map<
+    ExcalidrawElement["id"],
+    ExcalidrawElement["link"]
+  >();
   /** embeds that have been inserted to DOM (as a perf optim, we don't want to
    * insert to DOM before user initially scrolls to them) */
   private initializedEmbeds = new Set<ExcalidrawIframeLikeElement["id"]>();
@@ -1503,6 +1509,7 @@ class App extends React.Component<AppProps, AppState> {
     status: boolean,
   ) => {
     this.embedsValidationStatus.set(element.id, status);
+    this.embedsValidatedLinks.set(element.id, element.link);
     ShapeCache.delete(element);
   };
 
@@ -1513,7 +1520,10 @@ class App extends React.Component<AppProps, AppState> {
     this.scene.getNonDeletedElements().filter((element) => {
       if (isEmbeddableElement(element)) {
         iframeLikes.add(element.id);
-        if (!this.embedsValidationStatus.has(element.id)) {
+        if (
+          !this.embedsValidationStatus.has(element.id) ||
+          this.embedsValidatedLinks.get(element.id) !== element.link
+        ) {
           updated = true;
 
           const validated = embeddableURLValidator(

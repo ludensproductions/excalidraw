@@ -118,11 +118,15 @@ export const isCollaboratingAtom = atom(false);
 export const isOfflineAtom = atom(false);
 export const isOwnerAtom = atom(false);
 
-const OWNED_ROOMS_KEY = "excalidraw_owned_rooms";
+// per user: another account signed in on the same browser was taken for the
+// owner and skipped the read-only of its membership (RD-572). Rooms saved
+// under the old shared key are confirmed again by isOwnedByCurrentUser.
+const ownedRoomsKey = () =>
+  `excalidraw_owned_rooms:${getCurrentUser()?.id ?? ""}`;
 
 const getOwnedRooms = (): Set<string> => {
   try {
-    const stored = localStorage.getItem(OWNED_ROOMS_KEY);
+    const stored = localStorage.getItem(ownedRoomsKey());
     return new Set(stored ? (JSON.parse(stored) as string[]) : []);
   } catch {
     return new Set();
@@ -132,13 +136,13 @@ const getOwnedRooms = (): Set<string> => {
 const addOwnedRoom = (roomId: string): void => {
   const rooms = getOwnedRooms();
   rooms.add(roomId);
-  localStorage.setItem(OWNED_ROOMS_KEY, JSON.stringify([...rooms]));
+  localStorage.setItem(ownedRoomsKey(), JSON.stringify([...rooms]));
 };
 
 const removeOwnedRoom = (roomId: string): void => {
   const rooms = getOwnedRooms();
   rooms.delete(roomId);
-  localStorage.setItem(OWNED_ROOMS_KEY, JSON.stringify([...rooms]));
+  localStorage.setItem(ownedRoomsKey(), JSON.stringify([...rooms]));
 };
 
 const clearCollaborationUrl = (): void => {
