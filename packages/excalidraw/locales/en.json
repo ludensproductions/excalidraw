@@ -1020,6 +1020,7 @@
       "verificationLinkInvalid": "This link is no longer valid. Check your most recent email or request a new one.",
       "verificationResendTooSoon": "Wait {{seconds}} seconds before requesting another verification email.",
       "passwordResetResendTooSoon": "Wait {{seconds}} seconds before requesting another recovery email.",
+      "passwordResetUnavailableOAuth": "Password recovery isn't available for this account because it signs in with an external service (Discord or Microsoft). Use that button to sign in.",
       "invalidRecoveryLink": "The recovery link is invalid or expired.",
       "passwordUpdatedButLoginFailed": "Password updated, but sign in failed.",
       "emailBanned": "This email is banned. It can't sign in or register.",

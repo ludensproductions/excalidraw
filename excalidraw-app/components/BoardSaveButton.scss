@@ -245,6 +245,12 @@
   .dashboard-back-btn {
     flex-shrink: 0;
   }
+
+  // the phone menu trigger uses the smaller default size: match the rest
+  .main-menu-trigger {
+    width: var(--lg-button-size);
+    height: var(--lg-button-size);
+  }
 }
 
 // phone top bar: copy, share and sidebar buttons share one size

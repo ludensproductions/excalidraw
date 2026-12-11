@@ -1020,6 +1020,7 @@
       "verificationLinkInvalid": "Este enlace ya no es válido. Revisa tu correo más reciente o solicita uno nuevo.",
       "verificationResendTooSoon": "Espera {{seconds}} segundos antes de solicitar otro correo de verificación.",
       "passwordResetResendTooSoon": "Espera {{seconds}} segundos antes de solicitar otro correo de recuperación.",
+      "passwordResetUnavailableOAuth": "La recuperación de contraseña no está disponible para esta cuenta porque inicia sesión con un servicio externo (Discord o Microsoft). Usa ese botón para entrar.",
       "invalidRecoveryLink": "El enlace de recuperación no es válido o expiró.",
       "passwordUpdatedButLoginFailed": "Contraseña actualizada, pero no se pudo iniciar sesión.",
       "emailBanned": "Este correo está baneado. No puede iniciar sesión ni registrarse.",

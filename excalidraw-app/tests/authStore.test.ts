@@ -103,6 +103,19 @@ describe("auth store password reset", () => {
     );
   });
 
+  it("tells Discord / Microsoft accounts there's no password to recover (RD-661)", async () => {
+    supabaseMocks.rpc.mockResolvedValueOnce({ data: true, error: null });
+
+    await expect(requestPasswordReset("oauth@example.com")).rejects.toThrow(
+      "auth.errors.passwordResetUnavailableOAuth",
+    );
+    expect(supabaseMocks.rpc).toHaveBeenCalledWith(
+      "email_signs_in_with_oauth",
+      { p_email: "oauth@example.com" },
+    );
+    expect(supabaseMocks.resetPasswordForEmail).not.toHaveBeenCalled();
+  });
+
   it("throttles repeated password reset emails", async () => {
     supabaseMocks.resetPasswordForEmail.mockResolvedValueOnce({ error: null });
 

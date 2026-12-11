@@ -227,19 +227,14 @@ async function applySession(session: Session | null): Promise<void> {
 
   const u = session.user;
   const providers = u.app_metadata?.providers as string[] | undefined;
-  // providers stays ["discord"] even after "Forgot my password" sets one
-  // (RD-661): ask the database; providers only if it can't answer (0030)
-  const { data: hasPassword, error: hasPasswordError } = await supabase.rpc(
-    "my_account_has_password",
-  );
   const profile = await loadProfile(
     u.id,
     u.email ?? null,
     (u.user_metadata?.username as string | undefined) ?? null,
     u.created_at ?? null,
-    hasPasswordError || typeof hasPassword !== "boolean"
-      ? providers?.includes("email") ?? true
-      : hasPassword,
+    // Discord / Microsoft accounts never use a password, even one set with
+    // "Forgot my password": the profile doesn't offer to change it (RD-661)
+    providers?.includes("email") ?? true,
   );
 
   if (profile.status !== "active") {
@@ -597,6 +592,18 @@ export async function requestPasswordReset(email: string): Promise<void> {
         seconds: waitSeconds,
       }),
     );
+  }
+
+  // an account created with Discord / Microsoft has no password to recover
+  // (RD-661, 0032); if the check fails, send the email as before
+  const { data: usesOAuth } = await supabase
+    .rpc("email_signs_in_with_oauth", { p_email: trimmedEmail })
+    .then(
+      (result) => result,
+      () => ({ data: false }),
+    );
+  if (usesOAuth === true) {
+    throw new Error(t("auth.errors.passwordResetUnavailableOAuth"));
   }
 
   const startedAt = getPasswordResetRequestStartedAt();
