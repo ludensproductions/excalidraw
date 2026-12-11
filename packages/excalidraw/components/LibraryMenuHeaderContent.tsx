@@ -45,6 +45,7 @@ export const LibraryDropdownMenuButton: React.FC<{
   appState,
   className,
 }) => {
+  const app = useApp();
   const [libraryItemsData] = useAtom(libraryItemsAtom);
   const [isLibraryMenuOpen, setIsLibraryMenuOpen] = useAtom(
     isLibraryMenuOpenAtom,
@@ -195,11 +196,15 @@ export const LibraryDropdownMenuButton: React.FC<{
           appState={appState}
           updateItemsInStorage={(renamedItems) => {
             const byId = new Map(renamedItems.map((item) => [item.id, item]));
-            library.setLibrary(
-              libraryItemsData.libraryItems.map(
-                (item) => byId.get(item.id) ?? item,
-              ),
-            );
+            library
+              .setLibrary(
+                libraryItemsData.libraryItems.map(
+                  (item) => byId.get(item.id) ?? item,
+                ),
+              )
+              // RD-653: the host shows its own success alert
+              .then(() => app.props.onLibraryItemsRenamed?.())
+              .catch((error) => setAppState({ errorMessage: error.message }));
           }}
           onRemove={(id: string) =>
             onSelectItems(selectedItems.filter((_id) => _id !== id))

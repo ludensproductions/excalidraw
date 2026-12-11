@@ -78,13 +78,17 @@ describe("library item names", () => {
 
 // RD-653: rename dialog
 describe("rename or publish library items dialog", () => {
-  const openDialog = async (libraryItems: LibraryItems) => {
+  const openDialog = async (
+    libraryItems: LibraryItems,
+    onLibraryItemsRenamed?: () => void,
+  ) => {
     const { container } = await render(
       <Excalidraw
         initialData={{
           libraryItems,
           appState: { openSidebar: { name: "default", tab: "library" } },
         }}
+        onLibraryItemsRenamed={onLibraryItemsRenamed}
       />,
     );
     await waitFor(() =>
@@ -114,24 +118,23 @@ describe("rename or publish library items dialog", () => {
     expect(screen.queryByText("Submit")).toBeNull();
   });
 
-  it("asks for confirmation before saving the names", async () => {
-    await openDialog([item([rectangle()], "old")]);
+  it("saves the names right away and tells the host", async () => {
+    const onLibraryItemsRenamed = vi.fn();
+    await openDialog([item([rectangle()], "old")], onLibraryItemsRenamed);
     fireEvent.change(screen.getByDisplayValue("old"), {
       target: { value: "new" },
     });
-    fireEvent.click(screen.getByTestId("save-library-names-button"));
-    expect(
-      screen.getByText("Save the new names of the library items?"),
-    ).toBeInTheDocument();
-    expect((await window.h.app.library.getLatestLibrary())[0].name).toBe("old");
     await act(async () => {
-      fireEvent.click(screen.getByText("Confirm"));
+      fireEvent.click(screen.getByTestId("save-library-names-button"));
     });
+    // no confirmation modal anymore (RD-653)
+    expect(screen.queryByText("Confirm")).toBeNull();
     await waitFor(async () =>
       expect((await window.h.app.library.getLatestLibrary())[0].name).toBe(
         "new",
       ),
     );
+    expect(onLibraryItemsRenamed).toHaveBeenCalledTimes(1);
   });
 
   it("closing discards the changes", async () => {

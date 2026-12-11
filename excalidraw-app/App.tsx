@@ -1037,6 +1037,9 @@ const ExcalidrawWrapper = () => {
       <Excalidraw
         onChange={onChange}
         onExport={onExport}
+        onLibraryItemsRenamed={() =>
+          appDialog.toast({ title: t("app.libraryItemsRenamedSuccessfully") })
+        }
         initialData={initialStatePromiseRef.current.promise}
         isCollaborating={isCollaborating}
         onPointerUpdate={collabAPI?.onPointerUpdate}

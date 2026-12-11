@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { getDefaultLibraryItemName } from "../data/libraryItemNames";
 import { t } from "../i18n";
 
-import ConfirmDialog from "./ConfirmDialog";
 import { Dialog } from "./Dialog";
 import DialogActionButton from "./DialogActionButton";
 import { ToolButton } from "./ToolButton";
@@ -152,7 +151,6 @@ const PublishLibrary = ({
   const [clonedLibItems, setClonedLibItems] = useState<LibraryItems>(() =>
     withDefaultNames(libraryItems, allLibraryItems),
   );
-  const [showRenameConfirm, setShowRenameConfirm] = useState(false);
 
   useEffect(() => {
     setClonedLibItems(withDefaultNames(libraryItems, allLibraryItems));
@@ -183,7 +181,6 @@ const PublishLibrary = ({
     return <div className="selected-library-items">{items}</div>;
   };
 
-  // names are saved only after confirming
   const onSaveNames = () => {
     const errored = clonedLibItems.map((item) => ({
       ...item,
@@ -193,11 +190,6 @@ const PublishLibrary = ({
       setClonedLibItems(errored);
       return;
     }
-    setShowRenameConfirm(true);
-  };
-
-  const onConfirmSaveNames = () => {
-    setShowRenameConfirm(false);
     updateItemsInStorage(
       clonedLibItems.map(({ error, ...item }) => ({
         ...item,
@@ -234,16 +226,6 @@ const PublishLibrary = ({
         <p style={{ padding: "1em", textAlign: "center", fontWeight: 500 }}>
           {t("publishDialog.atleastOneLibItem")}
         </p>
-      )}
-      {showRenameConfirm && (
-        <ConfirmDialog
-          title={t("publishDialog.confirmRenameTitle")}
-          confirmActionType="primary"
-          onConfirm={onConfirmSaveNames}
-          onCancel={() => setShowRenameConfirm(false)}
-        >
-          <p>{t("publishDialog.confirmRename")}</p>
-        </ConfirmDialog>
       )}
     </Dialog>
   );

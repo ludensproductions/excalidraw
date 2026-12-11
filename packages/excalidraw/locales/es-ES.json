@@ -511,9 +511,7 @@
     "noteLicense": "Al enviarla, aceptas que la biblioteca pueda compartirse internamente según las políticas de la organización.",
     "noteItems": "Cada elemento de la biblioteca debe tener su propio nombre para que sea filtrable. Los siguientes elementos de la biblioteca serán incluidos:",
     "atleastOneLibItem": "Por favor, seleccione al menos un elemento de la biblioteca para empezar",
-    "republishWarning": "Nota: algunos de los elementos seleccionados están marcados como ya publicados/enviados. Sólo debería volver a enviar elementos cuando se actualice una biblioteca o envío.",
-    "confirmRenameTitle": "Renombrar elementos",
-    "confirmRename": "¿Guardar los nuevos nombres de los elementos de la biblioteca?"
+    "republishWarning": "Nota: algunos de los elementos seleccionados están marcados como ya publicados/enviados. Sólo debería volver a enviar elementos cuando se actualice una biblioteca o envío."
   },
   "publishSuccessDialog": {
     "title": "Biblioteca enviada",
@@ -728,6 +726,7 @@
     "saved": "Listo",
     "boardSavedSuccessfully": "Tablero guardado correctamente",
     "boardRenamedSuccessfully": "Tablero renombrado",
+    "libraryItemsRenamedSuccessfully": "Elementos renombrados",
     "renameBoard": "Renombrar tablero",
     "newName": "Nuevo nombre",
     "rename": "Renombrar",

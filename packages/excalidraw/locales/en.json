@@ -515,9 +515,7 @@
     "noteLicense": "By submitting, you agree that the library may be shared internally under the organization's policies.",
     "noteItems": "Each library item must have its own name so it's filterable. The following library items will be included:",
     "atleastOneLibItem": "Please select at least one library item to get started",
-    "republishWarning": "Note: some of the selected items are marked as already published/submitted. You should only resubmit items when updating an existing library or submission.",
-    "confirmRenameTitle": "Rename library items",
-    "confirmRename": "Save the new names of the library items?"
+    "republishWarning": "Note: some of the selected items are marked as already published/submitted. You should only resubmit items when updating an existing library or submission."
   },
   "publishSuccessDialog": {
     "title": "Library submitted",
@@ -728,6 +726,7 @@
     "saved": "Ready",
     "boardSavedSuccessfully": "Board saved successfully",
     "boardRenamedSuccessfully": "Board renamed",
+    "libraryItemsRenamedSuccessfully": "Library items renamed",
     "renameBoard": "Rename board",
     "newName": "New name",
     "rename": "Rename",

@@ -59,6 +59,7 @@ import {
 } from "../data/UserManagementStore";
 import { loadFilesFromFirebase, loadFromFirebase } from "../data/firebase";
 import { getErrorMessage } from "../errorMessages";
+import { formatUnreadCount } from "../hooks/useUnreadComments";
 import { useHandleAppTheme } from "../useHandleAppTheme";
 
 import { PageLanguageSelect } from "../app-language/LanguageList";
@@ -1346,7 +1347,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span className="dashboard__tab-label">{t("app.shared")}</span>
             {sharedBoards.length > 0 && (
               <span className="dashboard__tab-badge">
-                {sharedBoards.length}
+                {formatUnreadCount(sharedBoards.length)}
               </span>
             )}
           </button>
