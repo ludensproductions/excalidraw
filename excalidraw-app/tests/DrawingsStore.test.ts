@@ -18,6 +18,7 @@ const storeMocks = vi.hoisted(() => ({
   rows: new Map<string, BoardRow>(),
   insertPayloads: [] as Array<Record<string, unknown>>,
   updatePayloads: [] as Array<Record<string, unknown>>,
+  getSession: vi.fn(),
   getUser: vi.fn(),
   // row another device inserts right before ours, so the insert conflicts
   concurrentRow: null as BoardRow | null,
@@ -110,6 +111,7 @@ const createBoardBuilder = () => {
 vi.mock("../data/supabase", () => ({
   supabase: {
     auth: {
+      getSession: storeMocks.getSession,
       getUser: storeMocks.getUser,
     },
     from: vi.fn(() => createBoardBuilder()),
@@ -145,9 +147,30 @@ describe("DrawingsStore", () => {
     storeMocks.rows.clear();
     storeMocks.insertPayloads.length = 0;
     storeMocks.updatePayloads.length = 0;
-    storeMocks.getUser.mockResolvedValue({
-      data: { user: { id: "user-1" } },
+    storeMocks.getSession.mockResolvedValue({
+      data: { session: { user: { id: "user-1" } } },
     });
+    // the auth server is down (502): a save must not depend on it (RD-620)
+    storeMocks.getUser.mockResolvedValue({
+      data: { user: null },
+      error: { status: 502 },
+    });
+  });
+
+  it("saves with the local session while the auth server is down", async () => {
+    const { DrawingsStore } = await import("../data/DrawingsStore");
+
+    const record = await DrawingsStore.save({
+      name: "Offline",
+      elements: [],
+      appState: {},
+      thumbnail: null,
+      collabLink: null,
+      userId: "user-1",
+    });
+
+    expect(record.name).toBe("Offline");
+    expect(storeMocks.getUser).not.toHaveBeenCalled();
   });
 
   it("persists only files referenced by image elements", async () => {

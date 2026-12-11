@@ -84,6 +84,8 @@ else
   # recreates auth only when its env changed; templates are re-read on start
   docker compose up -d auth auth-email-templates
   docker compose restart auth auth-email-templates
+  # kong keeps the old auth IP after auth is recreated: /auth/v1 answers 502
+  docker compose restart kong
 fi
 
 # Older versions created these accounts with the password 12345. Accounts whose

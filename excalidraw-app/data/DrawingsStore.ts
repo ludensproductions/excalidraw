@@ -143,9 +143,11 @@ export const DrawingsStore = {
     data: SaveDrawingRecordData,
     existingId?: string,
   ): Promise<DrawingRecord> {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    // the local session, not getUser(): a save must not depend on a round
+    // trip to the auth server, which can be down while the database answers
+    // (RD-620: the board stayed "Reconectando…" while /auth/v1/user gave 502).
+    // RLS checks the JWT on every write anyway.
+    const user = (await supabase.auth.getSession()).data.session?.user;
     if (!user) {
       throw new Error("Not authenticated");
     }

@@ -41,6 +41,7 @@ export const withOfflineChanges = async (
   };
 };
 
-// 1 s, 2 s, 4 s… up to 30 s between retries
+// 1 s, 2 s, 4 s… up to 10 s between retries, so the notice clears soon after
+// the server is back (RD-620)
 export const getRetryDelay = (attempt: number) =>
-  Math.min(30_000, 1000 * 2 ** attempt);
+  Math.min(10_000, 1000 * 2 ** attempt);

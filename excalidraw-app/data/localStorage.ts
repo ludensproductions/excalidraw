@@ -65,6 +65,11 @@ export const importFromLocalStorage = () => {
           JSON.parse(savedState) as Partial<AppState>,
         ),
       };
+      // an undocked sidebar is a floating panel (any click closes it): don't
+      // reopen it on load, it covers the top-right buttons (send copy, share)
+      if (!appState.defaultSidebarDockedPreference) {
+        appState.openSidebar = null;
+      }
     } catch (error: any) {
       console.error(error);
       // Do nothing because appState is already null
