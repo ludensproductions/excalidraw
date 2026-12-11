@@ -1073,6 +1073,7 @@
     "emailAlreadyVerified": "This email has already been verified. Sign in to continue.",
     "alreadyRegistered": "A record with that information already exists.",
     "weakPassword": "The password doesn't meet the minimum requirements.",
+    "samePassword": "The new password must be different from the current one.",
     "signupDisabled": "Sign-up is disabled.",
     "rateLimited": "Too many attempts. Wait a moment and try again.",
     "linkExpired": "The verification link has expired. Request a new verification email.",

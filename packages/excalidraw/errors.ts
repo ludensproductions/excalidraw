@@ -168,6 +168,8 @@ const ERROR_TRANSLATIONS: Array<[RegExp, ServerErrorKey]> = [
     /user already registered|already registered|already exists|duplicate/i,
     "alreadyRegistered",
   ],
+  // GoTrue's same_password ("should be different from the old password")
+  [/same_password|different from the old password/i, "samePassword"],
   [
     /password.*(at least|minimum|too short)|weak password|password should/i,
     "weakPassword",

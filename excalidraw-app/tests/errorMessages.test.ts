@@ -17,6 +17,14 @@ describe("translated error messages (es-ES)", () => {
     ).toBe("El correo electrónico no tiene un formato válido.");
   });
 
+  it("doesn't report a reused password as a weak one", () => {
+    expect(
+      translateErrorMessage(
+        "New password should be different from the old password.",
+      ),
+    ).toBe("La nueva contraseña debe ser distinta de la actual.");
+  });
+
   it("translates common Supabase/PostgREST errors", () => {
     expect(getErrorMessage(new Error("Invalid login credentials"))).toBe(
       "Correo o contraseña incorrectos.",
