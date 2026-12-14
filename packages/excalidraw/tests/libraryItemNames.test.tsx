@@ -57,6 +57,24 @@ describe("library item names", () => {
     );
   });
 
+  it("uses the same name as the tool (es-ES and en)", async () => {
+    for (const locale of ["en", "es-ES"]) {
+      const { element, toolBar } = await import(`../locales/${locale}.json`);
+      for (const type of [
+        "rectangle",
+        "diamond",
+        "ellipse",
+        "arrow",
+        "line",
+        "freedraw",
+        "text",
+        "embeddable",
+      ]) {
+        expect(`${locale} ${element[type]}`).toBe(`${locale} ${toolBar[type]}`);
+      }
+    }
+  });
+
   it("unnamed items show their type", () => {
     expect(getLibraryItemDisplayName(item([arrow()]))).toBe("arrow");
   });
