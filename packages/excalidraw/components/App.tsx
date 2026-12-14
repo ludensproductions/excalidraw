@@ -415,6 +415,7 @@ import {
 } from "../cursor";
 import { LaserTrails } from "../laser-trails";
 import { withBatchedUpdates, withBatchedUpdatesThrottled } from "../reactUtils";
+import { supportsAnimatedImages } from "../renderer/animatedImages";
 import { isPointHittingTextAutoResizeHandle } from "../textAutoResizeHandle";
 import { textWysiwyg } from "../wysiwyg/textWysiwyg";
 import { isOverScrollBars } from "../scene/scrollbars";
@@ -11378,15 +11379,20 @@ class App extends React.Component<AppProps, AppState> {
     if (!existingFileData?.dataURL) {
       const { maxWidthOrHeight, maxFileSizeBytes } = this.props.imageOptions;
 
-      try {
-        imageFile = await resizeImageFile(imageFile, {
-          maxWidthOrHeight,
-        });
-      } catch (error: any) {
-        console.error(
-          "Error trying to resizing image file on insertion",
-          error,
-        );
+      // resizing would drop the GIF animation (only its first frame is kept)
+      if (mimeType !== MIME_TYPES.gif) {
+        try {
+          imageFile = await resizeImageFile(imageFile, {
+            maxWidthOrHeight,
+          });
+        } catch (error: any) {
+          console.error(
+            "Error trying to resizing image file on insertion",
+            error,
+          );
+        }
+      } else if (!supportsAnimatedImages()) {
+        this.setToast({ message: t("toast.gifInsertedAsStill") });
       }
 
       if (imageFile.size > maxFileSizeBytes) {

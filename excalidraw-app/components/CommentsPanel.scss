@@ -213,4 +213,18 @@
   .comments-panel__action--danger {
     color: var(--color-danger);
   }
+
+  .comments-panel__item--resolved .comments-panel__body {
+    color: var(--text-secondary-color);
+  }
+
+  .comments-panel__resolved-badge {
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: var(--color-success);
+    color: var(--color-success-text);
+    font-size: 0.7rem;
+    font-weight: 500;
+  }
 }

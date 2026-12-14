@@ -49,6 +49,8 @@ import type {
 } from "@excalidraw/element";
 import type { GlobalPoint } from "@excalidraw/math";
 
+import type { ImageAnimation } from "./renderer/animatedImages";
+
 import type { Action } from "./actions/types";
 import type { Spreadsheet } from "./charts";
 import type { ClipboardData } from "./clipboard";
@@ -809,6 +811,8 @@ export type AppClassProperties = {
     {
       image: HTMLImageElement | Promise<HTMLImageElement>;
       mimeType: ValueOf<typeof IMAGE_MIME_TYPES>;
+      /** animated GIF playback (undefined = not checked yet) */
+      animation?: ImageAnimation | null;
     }
   >;
   files: BinaryFiles;

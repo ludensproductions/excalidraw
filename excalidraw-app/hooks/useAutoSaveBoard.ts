@@ -1,7 +1,6 @@
 import { preventUnload } from "@excalidraw/common";
 import { exportToBlob } from "@excalidraw/excalidraw";
 import { hashElementsVersion } from "@excalidraw/element";
-import { t } from "@excalidraw/excalidraw/i18n";
 import { useCallback, useEffect, useRef } from "react";
 
 import type { OrderedExcalidrawElement } from "@excalidraw/element/types";
@@ -278,7 +277,7 @@ export const useAutoSaveBoard = () => {
     try {
       const record = await DrawingsStore.save(
         {
-          name: board.name ?? t("labels.untitled"),
+          name: board.name ?? null,
           elements,
           files,
           appState: { viewBackgroundColor: appState.viewBackgroundColor },

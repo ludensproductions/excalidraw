@@ -55,7 +55,8 @@ const areCommentsEqual = (
     return (
       comment.id === nextComment.id &&
       comment.body === nextComment.body &&
-      comment.updatedAt === nextComment.updatedAt
+      comment.updatedAt === nextComment.updatedAt &&
+      comment.resolvedAt === nextComment.resolvedAt
     );
   });
 };
@@ -92,6 +93,8 @@ export const CommentsPanel: React.FC = () => {
   const commentsChangedAt = useAtomValue(commentsChangedAtAtom);
   const currentUser = getCurrentUser();
   const [target, setTarget] = useState<CommentTarget | null>(null);
+  // who moderates the comments: the board's owner (RD-667)
+  const [boardOwnerId, setBoardOwnerId] = useState<string | null>(null);
   const [isResolvingTarget, setIsResolvingTarget] = useState(false);
   const [comments, setComments] = useState<BoardComment[]>([]);
   const [body, setBody] = useState("");
@@ -131,6 +134,7 @@ export const CommentsPanel: React.FC = () => {
 
           if (!isCancelled) {
             setMemberNames(getMemberNames(sharedBoard));
+            setBoardOwnerId(sharedBoard?.createdBy ?? null);
             setTarget(
               sharedBoard
                 ? {
@@ -151,6 +155,8 @@ export const CommentsPanel: React.FC = () => {
 
       setIsResolvingTarget(false);
       setMemberNames({});
+      // only its owner opens a personal board
+      setBoardOwnerId(getCurrentUser()?.id ?? null);
       setTarget(
         activeBoard.id
           ? { kind: "board", id: activeBoard.id, name: activeBoard.name }
@@ -340,6 +346,29 @@ export const CommentsPanel: React.FC = () => {
     }
   };
 
+  const setResolved = async (comment: BoardComment, resolved: boolean) => {
+    if (!target) {
+      return;
+    }
+    try {
+      await CommentsStore.setResolved(target, comment.id, resolved);
+      setComments((prev) =>
+        prev.map((item) =>
+          item.id === comment.id
+            ? { ...item, resolvedAt: resolved ? Date.now() : null }
+            : item,
+        ),
+      );
+      collabAPI?.notifyCommentsChanged();
+    } catch (err) {
+      console.error("Failed to resolve comment:", err);
+      void appDialog.toast({
+        title: t("app.couldNotResolveComment"),
+        icon: "error",
+      });
+    }
+  };
+
   const deleteComment = async (id: string) => {
     if (!target) {
       return;
@@ -468,13 +497,27 @@ export const CommentsPanel: React.FC = () => {
         ) : (
           comments.map((comment) => {
             const isOwn = comment.userId === currentUser?.id;
+            // the author, and the board owner as moderator (RD-667)
+            const canModerate =
+              isOwn || (!!currentUser && currentUser.id === boardOwnerId);
             const isEditing = editingId === comment.id;
+            const isResolved = comment.resolvedAt !== null;
 
             return (
-              <div key={comment.id} className="comments-panel__item">
+              <div
+                key={comment.id}
+                className={`comments-panel__item${
+                  isResolved ? " comments-panel__item--resolved" : ""
+                }`}
+              >
                 <div className="comments-panel__meta">
                   <span className="comments-panel__author">
                     {getCommentAuthorName(comment, memberNames)}
+                    {isResolved && (
+                      <span className="comments-panel__resolved-badge">
+                        {t("app.resolved")}
+                      </span>
+                    )}
                   </span>
                   <span className="comments-panel__date">
                     {formatDate(comment.updatedAt)}
@@ -527,14 +570,22 @@ export const CommentsPanel: React.FC = () => {
                         })}
                       </button>
                     )}
-                    {isOwn && (
+                    {canModerate && (
                       <div className="comments-panel__actions">
                         <button
                           className="comments-panel__action"
-                          onClick={() => startEdit(comment)}
+                          onClick={() => void setResolved(comment, !isResolved)}
                         >
-                          {t("app.edit")}
+                          {isResolved ? t("app.reopen") : t("app.resolve")}
                         </button>
+                        {isOwn && (
+                          <button
+                            className="comments-panel__action"
+                            onClick={() => startEdit(comment)}
+                          >
+                            {t("app.edit")}
+                          </button>
+                        )}
                         <button
                           className="comments-panel__action comments-panel__action--danger"
                           onClick={() => void deleteComment(comment.id)}

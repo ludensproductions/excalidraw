@@ -456,7 +456,9 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     const appState = this.excalidrawAPI.getAppState();
     const record = await DrawingsStore.save(
       {
-        name: activeBoard?.name || t("app.sharedDraftName"),
+        name:
+          activeBoard?.name ||
+          (preferredBoardId ? null : t("app.sharedDraftName")),
         elements: this.excalidrawAPI.getSceneElements(),
         files: this.excalidrawAPI.getFiles(),
         appState: {

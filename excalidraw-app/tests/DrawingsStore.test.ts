@@ -98,6 +98,16 @@ const createBoardBuilder = () => {
     }),
     maybeSingle: vi.fn(resolveMaybeSingle),
     single: vi.fn(resolveMaybeSingle),
+    // name lookup: rows of the owner whose name starts with the pattern
+    ilike: vi.fn(async (_column: string, pattern: string) => {
+      const prefix = pattern.slice(0, -1).replace(/\\(.)/g, "$1");
+      const data = [...storeMocks.rows.values()].filter(
+        (row) =>
+          row.owner_id === state.filters.owner_id &&
+          row.name.toLowerCase().startsWith(prefix.toLowerCase()),
+      );
+      return { data, error: null };
+    }),
     delete: vi.fn(() => builder),
     in: vi.fn(async (_column: string, ids: string[]) => {
       ids.forEach((id) => storeMocks.rows.delete(id));
@@ -349,5 +359,63 @@ describe("DrawingsStore", () => {
 
     expect(keptId).toBe("draft");
     expect([...storeMocks.rows.keys()]).toEqual(["draft"]);
+  });
+  it("never repeats a board name of the same owner (RD-663)", async () => {
+    const { DrawingsStore } = await import("../data/DrawingsStore");
+    storeMocks.rows.set("a", {
+      id: "a",
+      owner_id: "user-1",
+      name: "Sin título",
+      elements: [],
+      app_state: {},
+      thumbnail: null,
+      collab_link: null,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    });
+    storeMocks.rows.set("b", {
+      id: "b",
+      owner_id: "user-1",
+      name: "sin título (2)",
+      elements: [],
+      app_state: {},
+      thumbnail: null,
+      collab_link: null,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+    });
+
+    const save = (id?: string) =>
+      DrawingsStore.save(
+        {
+          name: "Sin título",
+          elements: [],
+          appState: {},
+          thumbnail: null,
+          collabLink: null,
+          userId: "user-1",
+        },
+        id,
+      );
+
+    const created = await save("c");
+    expect(created.name).toBe("Sin título (3)");
+    // later saves of the same board keep its name
+    expect((await save("c")).name).toBe("Sin título (3)");
+    expect((await save("a")).name).toBe("Sin título");
+
+    // an autosave that doesn't know the name keeps the stored one
+    const kept = await DrawingsStore.save(
+      {
+        name: null,
+        elements: [],
+        appState: {},
+        thumbnail: null,
+        collabLink: null,
+        userId: "user-1",
+      },
+      "c",
+    );
+    expect(kept.name).toBe("Sin título (3)");
   });
 });

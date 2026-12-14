@@ -35,8 +35,11 @@ export interface DrawingRecord {
 
 export type SaveDrawingRecordData = Omit<
   DrawingRecord,
-  "id" | "createdAt" | "updatedAt" | "files"
+  "id" | "createdAt" | "updatedAt" | "files" | "name"
 > & {
+  // null: the caller doesn't know the name (an autosave of a board opened
+  // from a link), keep the stored one instead of overwriting it (RD-663)
+  name: string | null;
   files?: BinaryFiles;
 };
 
@@ -171,6 +174,13 @@ export const DrawingsStore = {
     ): Promise<DrawingRecord> => {
       const existing = await this.get(id);
       const collabLink = data.collabLink ?? existing?.collabLink ?? null;
+      // boards made or renamed without asking (drafts, copies, "Sin título")
+      // must not repeat a name either (RD-663)
+      const name = data.name ?? existing?.name ?? t("labels.untitled");
+      payload.name =
+        existing?.name === name
+          ? name
+          : await this.getAvailableName(name, user.id, id);
 
       // an image still on the board whose file isn't in memory yet (still
       // downloading, slow network on mobile) keeps the stored file instead
@@ -349,6 +359,35 @@ export const DrawingsStore = {
     }
 
     return data?.[0]?.id;
+  },
+
+  // "name", or "name (2)", "name (3)"… if the owner already has that name
+  // ponytail: check-then-write, two tabs saving at the same instant can still
+  // collide; a unique index on (owner_id, lower(name)) if that ever matters
+  async getAvailableName(
+    name: string,
+    ownerId: string,
+    excludeId?: string,
+  ): Promise<string> {
+    const base = name.trim();
+    const { data, error } = await supabase
+      .from("boards")
+      .select("id,name")
+      .eq("owner_id", ownerId)
+      .ilike("name", `${base.replace(/[\\%_]/g, "\\$&")}%`);
+    if (error) {
+      throwStoreError(error.message);
+    }
+    const taken = new Set(
+      ((data ?? []) as Array<{ id: string; name: string }>)
+        .filter((row) => row.id !== excludeId)
+        .map((row) => row.name.trim().toLowerCase()),
+    );
+    let candidate = base;
+    for (let n = 2; taken.has(candidate.toLowerCase()); n++) {
+      candidate = `${base} (${n})`;
+    }
+    return candidate;
   },
 
   async isNameTaken(name: string, excludeId?: string): Promise<boolean> {

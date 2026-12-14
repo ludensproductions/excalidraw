@@ -142,6 +142,8 @@ export interface ExcalidrawElementWithCanvas {
   canvasOffsetY: number;
   boundTextElementVersion: number | null;
   imageCrop: ExcalidrawImageElement["crop"] | null;
+  /** current frame of an animated GIF */
+  imageFrameVersion: number | null;
   containingFrameOpacity: number;
   boundTextCanvas: HTMLCanvasElement;
 }
@@ -335,8 +337,18 @@ const generateElementCanvas = (
     boundTextCanvas,
     angle: element.angle,
     imageCrop: isImageElement(element) ? element.crop : null,
+    imageFrameVersion:
+      getImageAnimation(element, renderConfig)?.frameVersion ?? null,
   };
 };
+
+const getImageAnimation = (
+  element: ExcalidrawElement,
+  renderConfig: StaticCanvasRenderConfig | null,
+) =>
+  isInitializedImageElement(element)
+    ? renderConfig?.imageCache.get(element.fileId)?.animation ?? null
+    : null;
 
 export const DEFAULT_LINK_SIZE = 14;
 
@@ -446,6 +458,8 @@ const drawElementOnCanvas = (
         : undefined;
 
       if (img != null && !(img instanceof Promise)) {
+        // current frame of an animated GIF (same size as the image)
+        const source = cacheEntry?.animation?.canvas ?? img;
         if (element.roundness && context.roundRect) {
           context.beginPath();
           context.roundRect(
@@ -481,7 +495,7 @@ const drawElementOnCanvas = (
           if (tempContext) {
             tempContext.scale(devicePixelRatio, devicePixelRatio);
             tempContext.drawImage(
-              img,
+              source,
               x,
               y,
               width,
@@ -526,7 +540,7 @@ const drawElementOnCanvas = (
           }
 
           context.drawImage(
-            img,
+            source,
             x,
             y,
             width,
@@ -624,6 +638,11 @@ const generateElementWithCanvas = (
   const boundTextElement = getBoundTextElement(element, elementsMap);
   const boundTextElementVersion = boundTextElement?.version || null;
   const imageCrop = isImageElement(element) ? element.crop : null;
+  const imageAnimation = getImageAnimation(element, renderConfig);
+  if (imageAnimation) {
+    // the element is on screen: keep its GIF playing
+    imageAnimation.lastDrawnAt = performance.now();
+  }
 
   const containingFrameOpacity =
     getContainingFrame(element, elementsMap)?.opacity || 100;
@@ -634,6 +653,8 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.theme !== appState.theme ||
     prevElementWithCanvas.boundTextElementVersion !== boundTextElementVersion ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
+    prevElementWithCanvas.imageFrameVersion !==
+      (imageAnimation?.frameVersion ?? null) ||
     prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
     // since we rotate the canvas when copying from cached canvas, we don't
     // regenerate the cached canvas. But we need to in case of labels which are

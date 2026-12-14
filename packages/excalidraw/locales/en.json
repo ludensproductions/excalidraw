@@ -586,7 +586,8 @@
     "pasteAsSingleElement": "Use {{shortcut}} to paste as a single element,\nor paste into an existing text editor",
     "unableToEmbed": "Embedding this URL is currently not allowed. Contact internal support to request that this URL be allowed.",
     "unrecognizedLinkFormat": "The link you embedded does not match the expected format. Please try to paste the 'embed' string provided by the source site",
-    "elementLinkCopied": "Link copied to clipboard"
+    "elementLinkCopied": "Link copied to clipboard",
+    "gifInsertedAsStill": "This browser can't play GIFs on the board: it was inserted as a still image."
   },
   "colors": {
     "transparent": "Transparent",
@@ -812,6 +813,10 @@
     "couldNotComment": "Could not comment.",
     "couldNotEditComment": "Could not edit comment.",
     "couldNotDeleteComment": "Could not delete comment.",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "resolved": "Resolved",
+    "couldNotResolveComment": "Could not update the comment.",
     "removedFromBoardTitle": "You no longer have access to this board",
     "removedFromBoardText": "The owner removed you from the shared board. Ask them to give you access again and open the link once more.",
     "permissionChangedToViewOnly": "The owner changed your permission to view only",

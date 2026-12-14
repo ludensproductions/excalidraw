@@ -23,6 +23,8 @@ export interface BoardComment {
   body: string;
   /** board elements the comment points at (RD-601) */
   elementIds: string[];
+  /** when it was marked as resolved, null while open (RD-667) */
+  resolvedAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -42,6 +44,9 @@ const rowToComment = (
   authorName: (row.author_name ?? "Usuario") as string,
   body: row.body as string,
   elementIds: (row.element_ids ?? []) as string[],
+  resolvedAt: row.resolved_at
+    ? new Date(row.resolved_at as string).getTime()
+    : null,
   createdAt: new Date(row.created_at as string).getTime(),
   updatedAt: new Date(row.updated_at as string).getTime(),
 });
@@ -174,6 +179,22 @@ export const CommentsStore = {
       throwStoreError(error.message);
     }
     return rowToComment(data, target.kind);
+  },
+
+  /** author or board owner; the database checks it (RD-667) */
+  async setResolved(
+    target: CommentTarget,
+    id: string,
+    resolved: boolean,
+  ): Promise<void> {
+    const { error } = await supabase.rpc("set_comment_resolved", {
+      p_comment_id: id,
+      p_shared: target.kind === "shared",
+      p_resolved: resolved,
+    });
+    if (error) {
+      throwStoreError(error.message);
+    }
   },
 
   async delete(target: CommentTarget, id: string): Promise<void> {

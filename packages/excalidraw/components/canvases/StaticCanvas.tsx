@@ -8,11 +8,13 @@ import type {
 } from "@excalidraw/element/types";
 
 import { isRenderThrottlingEnabled } from "../../reactUtils";
+import { tickImageAnimations } from "../../renderer/animatedImages";
 import { renderStaticScene } from "../../renderer/staticScene";
 
 import type {
   RenderableElementsMap,
   StaticCanvasRenderConfig,
+  StaticSceneRenderConfig,
 } from "../../scene/types";
 import type { AppState, StaticCanvasAppState } from "../../types";
 import type { RoughCanvas } from "roughjs/bin/canvas";
@@ -33,6 +35,20 @@ type StaticCanvasProps = {
 const StaticCanvas = (props: StaticCanvasProps) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const isComponentMounted = useRef(false);
+  const lastRenderConfig = useRef<StaticSceneRenderConfig | null>(null);
+
+  // play animated GIFs: re-render with the latest props when a frame changes,
+  // without re-rendering React (and without triggering onChange)
+  useEffect(() => {
+    let frameId = requestAnimationFrame(function tick() {
+      frameId = requestAnimationFrame(tick);
+      const config = lastRenderConfig.current;
+      if (config && tickImageAnimations(config.renderConfig.imageCache)) {
+        renderStaticScene(config, isRenderThrottlingEnabled());
+      }
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, []);
 
   useEffect(() => {
     props.canvas.style.width = `${props.appState.width}px`;
@@ -56,19 +72,17 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       canvas.classList.add("excalidraw__canvas", "static");
     }
 
-    renderStaticScene(
-      {
-        canvas,
-        rc: props.rc,
-        scale: props.scale,
-        elementsMap: props.elementsMap,
-        allElementsMap: props.allElementsMap,
-        visibleElements: props.visibleElements,
-        appState: props.appState,
-        renderConfig: props.renderConfig,
-      },
-      isRenderThrottlingEnabled(),
-    );
+    lastRenderConfig.current = {
+      canvas,
+      rc: props.rc,
+      scale: props.scale,
+      elementsMap: props.elementsMap,
+      allElementsMap: props.allElementsMap,
+      visibleElements: props.visibleElements,
+      appState: props.appState,
+      renderConfig: props.renderConfig,
+    };
+    renderStaticScene(lastRenderConfig.current, isRenderThrottlingEnabled());
   });
 
   return <div className="excalidraw__canvas-wrapper" ref={wrapperRef} />;
