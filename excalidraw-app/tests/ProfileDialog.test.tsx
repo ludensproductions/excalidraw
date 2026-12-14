@@ -82,6 +82,21 @@ describe("ProfileDialog", () => {
     expect(mocks.updateCurrentProfile).not.toHaveBeenCalled();
   });
 
+  it("closes on a click on the backdrop, not on one that starts inside", () => {
+    const { onClose } = setup();
+    const dialog = screen.getByRole("dialog");
+    // jsdom's rect is 0x0 at the origin, so (500, 500) lies outside it
+    const outside = { clientX: 500, clientY: 500 };
+
+    fireEvent.mouseDown(screen.getByLabelText("Username"));
+    fireEvent.click(dialog, outside);
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.mouseDown(dialog, outside);
+    fireEvent.click(dialog, outside);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't block other changes on an external name that breaks the rules", async () => {
     const { onSaved } = setup({ username: "Sara 🎨" });
     click("Remove photo");

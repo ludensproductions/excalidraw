@@ -33,6 +33,20 @@ import "../appDialog.scss";
 
 import "./ProfileDialog.scss";
 
+// a modal <dialog> gets the clicks on its ::backdrop as clicks on itself
+const isOnBackdrop = (event: React.MouseEvent<HTMLDialogElement>) => {
+  if (event.target !== event.currentTarget) {
+    return false;
+  }
+  const rect = event.currentTarget.getBoundingClientRect();
+  return (
+    event.clientX < rect.left ||
+    event.clientX > rect.right ||
+    event.clientY < rect.top ||
+    event.clientY > rect.bottom
+  );
+};
+
 interface ProfileDialogProps {
   user: AuthUser;
   onClose: () => void;
@@ -46,6 +60,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pressedOutside = useRef(false);
   const [username, setUsername] = useState(user.username);
   const [avatar, setAvatar] = useState(user.avatar);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -257,6 +272,17 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
         }
       }}
       onClose={onClose}
+      // close on a click on the backdrop, like the other dialogs (RD-675);
+      // the press must start there too, so selecting text and releasing
+      // outside doesn't close it
+      onMouseDown={(event) => {
+        pressedOutside.current = isOnBackdrop(event);
+      }}
+      onClick={(event) => {
+        if (!saving && pressedOutside.current && isOnBackdrop(event)) {
+          onClose();
+        }
+      }}
     >
       {/* same X as the SweetAlert dialogs */}
       <button
