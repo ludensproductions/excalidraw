@@ -11,6 +11,25 @@
     background: rgba(0, 0, 0, 0.4);
   }
 
+  // same in/out animations as the SweetAlert dialogs (RD-675); the hide
+  // length must match CLOSE_ANIMATION_MS in ProfileDialog.tsx
+  &[open] {
+    animation: swal2-show 0.3s;
+
+    &::backdrop {
+      animation: profile-dialog-fade 0.15s;
+    }
+  }
+
+  &--closing[open] {
+    animation: swal2-hide 0.15s forwards;
+    pointer-events: none;
+
+    &::backdrop {
+      animation: profile-dialog-fade 0.15s reverse forwards;
+    }
+  }
+
   // native <dialog>: reset the button look SweetAlert gives .swal2-close
   &__close {
     display: flex;
@@ -272,5 +291,11 @@ html.dark .profile-dialog {
     border-color: #dc2626 !important;
     background: transparent !important;
     color: #dc2626 !important;
+  }
+}
+
+@keyframes profile-dialog-fade {
+  from {
+    opacity: 0;
   }
 }

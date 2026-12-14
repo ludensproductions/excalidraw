@@ -47,6 +47,9 @@ const isOnBackdrop = (event: React.MouseEvent<HTMLDialogElement>) => {
   );
 };
 
+// same length as the SweetAlert hide animation (swal2-hide) in the scss
+const CLOSE_ANIMATION_MS = 150;
+
 interface ProfileDialogProps {
   user: AuthUser;
   onClose: () => void;
@@ -61,6 +64,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pressedOutside = useRef(false);
+  const [closing, setClosing] = useState(false);
   const [username, setUsername] = useState(user.username);
   const [avatar, setAvatar] = useState(user.avatar);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -84,6 +88,16 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
       dialog.querySelector<HTMLInputElement>("#profile-username")?.focus();
     }
   }, []);
+
+  // plays the closing animation like the SweetAlert dialogs (RD-675), then
+  // lets the parent unmount it
+  const close = (afterClose: () => void = onClose) => {
+    if (closing) {
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(afterClose, CLOSE_ANIMATION_MS);
+  };
 
   const handlePhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -152,7 +166,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
       nextUsername === user.username &&
       avatar === user.avatar
     ) {
-      onClose();
+      close();
       return;
     }
 
@@ -165,7 +179,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
       if (isChangingPassword) {
         updatedUser = await changePassword(currentPassword, newPassword);
       }
-      onSaved(updatedUser);
+      close(() => onSaved(updatedUser));
     } catch (error) {
       setError(getErrorMessage(error));
       setSaving(false);
@@ -264,11 +278,15 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
   return (
     <dialog
       ref={dialogRef}
-      className="app-swal profile-dialog"
+      className={`app-swal profile-dialog${
+        closing ? " profile-dialog--closing" : ""
+      }`}
       aria-labelledby="profile-dialog-title"
       onCancel={(event) => {
-        if (saving) {
-          event.preventDefault();
+        // Escape: animate instead of the native instant close
+        event.preventDefault();
+        if (!saving) {
+          close();
         }
       }}
       onClose={onClose}
@@ -280,7 +298,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
       }}
       onClick={(event) => {
         if (!saving && pressedOutside.current && isOnBackdrop(event)) {
-          onClose();
+          close();
         }
       }}
     >
@@ -290,7 +308,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
         className="app-swal__close profile-dialog__close"
         aria-label={t("buttons.close")}
         title={t("buttons.close")}
-        onClick={onClose}
+        onClick={() => close()}
         disabled={saving}
       >
         ×
@@ -431,7 +449,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
           <button
             type="button"
             className="app-swal__button"
-            onClick={onClose}
+            onClick={() => close()}
             disabled={saving}
           >
             {t("app.cancel")}

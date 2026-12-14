@@ -75,14 +75,17 @@ describe("ProfileDialog", () => {
     expect(mocks.changePassword).not.toHaveBeenCalled();
   });
 
-  it("just closes when nothing changed", () => {
+  it("just closes when nothing changed", async () => {
     const { onClose } = setup();
     click("Save");
-    expect(onClose).toHaveBeenCalledTimes(1);
+    // after the closing animation
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toHaveClass("profile-dialog--closing");
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(mocks.updateCurrentProfile).not.toHaveBeenCalled();
   });
 
-  it("closes on a click on the backdrop, not on one that starts inside", () => {
+  it("closes on a click on the backdrop, not on one that starts inside", async () => {
     const { onClose } = setup();
     const dialog = screen.getByRole("dialog");
     // jsdom's rect is 0x0 at the origin, so (500, 500) lies outside it
@@ -94,7 +97,7 @@ describe("ProfileDialog", () => {
 
     fireEvent.mouseDown(dialog, outside);
     fireEvent.click(dialog, outside);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("doesn't block other changes on an external name that breaks the rules", async () => {
