@@ -1040,7 +1040,6 @@
     "showPassword": "Mostrar contraseña",
     "hidePassword": "Ocultar contraseña",
     "passwordSessionsHint": "Al cambiar tu contraseña se cerrará tu sesión en los demás dispositivos.",
-    "passwordManagedExternally": "Inicias sesión con una cuenta externa, así que tu contraseña se administra ahí.",
     "updated": "Perfil actualizado",
     "errors": {
       "photoInvalid": "Elige una imagen JPG, PNG o WebP válida.",
@@ -1050,7 +1049,7 @@
       "samePassword": "La nueva contraseña debe ser distinta de la actual."
     },
     "deleteAccount": {
-      "title": "Zona de riesgo: eliminar cuenta",
+      "title": "Eliminar cuenta",
       "consequences": "Se borrarán tu perfil, tus tableros, los tableros compartidos que creaste (se cerrarán para todos), tus comentarios y tu acceso a los tableros de otros. No se puede deshacer.",
       "sendCode": "Eliminar mi cuenta",
       "codeSent": "Te enviamos un código a {{email}}. Escríbelo para confirmar.",

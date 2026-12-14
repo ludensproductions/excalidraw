@@ -1040,7 +1040,6 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "passwordSessionsHint": "Changing your password signs you out on your other devices.",
-    "passwordManagedExternally": "You sign in with an external account, so your password is managed there.",
     "updated": "Profile updated",
     "errors": {
       "photoInvalid": "Choose a valid JPG, PNG or WebP image.",
@@ -1050,7 +1049,7 @@
       "samePassword": "The new password must be different from the current one."
     },
     "deleteAccount": {
-      "title": "Danger zone: delete account",
+      "title": "Delete account",
       "consequences": "Your profile, your boards, the shared boards you created (they close for everyone), your comments and your access to others' boards will be deleted. This can't be undone.",
       "sendCode": "Delete my account",
       "codeSent": "We sent a code to {{email}}. Enter it to confirm.",

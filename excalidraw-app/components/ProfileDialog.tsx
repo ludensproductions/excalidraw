@@ -377,7 +377,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
           />
         </div>
 
-        {user.hasPassword ? (
+        {user.hasPassword && (
           <button
             type="button"
             className="profile-dialog__link"
@@ -389,10 +389,6 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({
               ? t("profile.keepPassword")
               : t("profile.changePassword")}
           </button>
-        ) : (
-          <p className="profile-dialog__hint">
-            {t("profile.passwordManagedExternally")}
-          </p>
         )}
 
         {isChangingPassword && (
