@@ -215,6 +215,12 @@
     transform: scale(0.97);
   }
 
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
   // RD-573: same square size as the share (collab) button
   &--icon {
     width: var(--lg-button-size, 2.25rem);
@@ -269,4 +275,10 @@
       height: var(--lg-icon-size);
     }
   }
+}
+
+// RD-620: copy and share need the server
+.excalidraw-ui-top-right .collab-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

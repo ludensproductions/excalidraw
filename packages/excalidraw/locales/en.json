@@ -744,6 +744,7 @@
     "offlineSyncOffline": "Offline: your changes will be saved when you reconnect",
     "offlineSyncReconnecting": "Reconnecting…",
     "offlineSyncSynced": "Synced",
+    "offlineActionUnavailable": "Not available offline",
     "sendCopy": "Send copy",
     "sendCopyTitle": "Send copy to another user",
     "copyLink": "Copy link",

@@ -29,7 +29,7 @@ const LiveCollaborationTrigger = ({
       type="button"
       onSelect={onSelect}
       style={{ position: "relative" }}
-      title={t("labels.liveCollaboration")}
+      title={rest.title ?? t("labels.liveCollaboration")}
       aria-label={t("labels.share")}
     >
       {share}

@@ -1096,7 +1096,13 @@ const ExcalidrawWrapper = () => {
                 onClick={() =>
                   setShareDialogState({ isOpen: true, type: "copyOnly" })
                 }
-                title={t("app.sendCopyTitle")}
+                // RD-620: copying and sharing need the server
+                disabled={isOffline}
+                title={
+                  isOffline
+                    ? t("app.offlineActionUnavailable")
+                    : t("app.sendCopyTitle")
+                }
                 aria-label={t("app.sendCopy")}
               >
                 {sendIcon}
@@ -1108,6 +1114,10 @@ const ExcalidrawWrapper = () => {
                   )}
                   <LiveCollaborationTrigger
                     isCollaborating={isCollaborating}
+                    disabled={isOffline}
+                    title={
+                      isOffline ? t("app.offlineActionUnavailable") : undefined
+                    }
                     onSelect={() =>
                       setShareDialogState({
                         isOpen: true,

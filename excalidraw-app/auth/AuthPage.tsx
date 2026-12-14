@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { THEME } from "@excalidraw/excalidraw";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
 import { findTranslation, t } from "@excalidraw/excalidraw/i18n";
 
 import { appJotaiStore, useAtomValue } from "../app-jotai";
@@ -154,6 +156,8 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  // id of the password field shown as text (reset screen only)
+  const [visiblePassword, setVisiblePassword] = useState<string | null>(null);
   const [error, setError] = useLocalizedTextState();
   const [message, setMessage] = useLocalizedTextState();
   // login only: shown under each empty field instead of submitting (RD-592);
@@ -432,6 +436,34 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
     loading ||
     ((mode === "forgot" || mode === "verify") && resendWaitSeconds > 0);
   const isEmailReadOnly = mode === "verify" && isVerifyEmailLocked;
+  const passwordType = (id: string) =>
+    mode === "reset" && visiblePassword === id ? "text" : "password";
+  // same eye toggle as the profile dialog's password fields
+  const withPasswordToggle = (id: string, label: string, input: ReactNode) => {
+    if (mode !== "reset") {
+      return input;
+    }
+    const isVisible = visiblePassword === id;
+    const toggleLabel = isVisible
+      ? t("profile.hidePassword")
+      : t("profile.showPassword");
+    return (
+      <div className="auth-page__password">
+        {input}
+        <button
+          type="button"
+          className="auth-page__password-toggle"
+          onClick={() => setVisiblePassword(isVisible ? null : id)}
+          aria-label={`${toggleLabel}: ${label}`}
+          aria-controls={id}
+          title={toggleLabel}
+          disabled={loading}
+        >
+          <FontAwesomeIcon icon={isVisible ? faEyeSlash : faEye} />
+        </button>
+      </div>
+    );
+  };
   if (isResolvingUrl) {
     return (
       <div
@@ -594,55 +626,61 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
                   ? t("auth.fields.newPassword")
                   : t("auth.fields.password")}
               </label>
-              <input
-                id="auth-password"
-                type="password"
-                placeholder={
-                  mode === "login"
-                    ? t("auth.placeholders.password")
-                    : t("auth.placeholders.newPassword")
-                }
-                value={password}
-                onChange={(e) => {
-                  setPassword(
+              {withPasswordToggle(
+                "auth-password",
+                t("auth.fields.newPassword"),
+                <input
+                  id="auth-password"
+                  type={passwordType("auth-password")}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={
+                    mode === "login"
+                      ? t("auth.placeholders.password")
+                      : t("auth.placeholders.newPassword")
+                  }
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(
+                      shouldConstrainPassword
+                        ? sanitizePasswordInput(e.target.value)
+                        : Array.from(e.target.value)
+                            .slice(0, AUTH_FIELD_LIMITS.password.max)
+                            .join(""),
+                    );
+                    setFieldErrors(({ password, ...rest }) => rest);
+                  }}
+                  onBeforeInput={
                     shouldConstrainPassword
-                      ? sanitizePasswordInput(e.target.value)
-                      : Array.from(e.target.value)
-                          .slice(0, AUTH_FIELD_LIMITS.password.max)
-                          .join(""),
-                  );
-                  setFieldErrors(({ password, ...rest }) => rest);
-                }}
-                onBeforeInput={
-                  shouldConstrainPassword
-                    ? preventUnsanitizedInput(sanitizePasswordInput)
-                    : undefined
-                }
-                onPaste={
-                  shouldConstrainPassword
-                    ? pasteSanitizedInput(setPassword, sanitizePasswordInput)
-                    : undefined
-                }
-                required
-                minLength={
-                  shouldConstrainPassword
-                    ? AUTH_FIELD_LIMITS.password.min
-                    : undefined
-                }
-                maxLength={AUTH_FIELD_LIMITS.password.max}
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
-                autoFocus={mode === "reset"}
-                aria-invalid={!!fieldErrors.password}
-                aria-describedby={
-                  shouldConstrainPassword
-                    ? "auth-password-hint"
-                    : fieldErrors.password
-                    ? "auth-password-error"
-                    : undefined
-                }
-              />
+                      ? preventUnsanitizedInput(sanitizePasswordInput)
+                      : undefined
+                  }
+                  onPaste={
+                    shouldConstrainPassword
+                      ? pasteSanitizedInput(setPassword, sanitizePasswordInput)
+                      : undefined
+                  }
+                  required
+                  minLength={
+                    shouldConstrainPassword
+                      ? AUTH_FIELD_LIMITS.password.min
+                      : undefined
+                  }
+                  maxLength={AUTH_FIELD_LIMITS.password.max}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
+                  autoFocus={mode === "reset"}
+                  aria-invalid={!!fieldErrors.password}
+                  aria-describedby={
+                    shouldConstrainPassword
+                      ? "auth-password-hint"
+                      : fieldErrors.password
+                      ? "auth-password-error"
+                      : undefined
+                  }
+                />,
+              )}
               {fieldErrors.password && (
                 <p id="auth-password-error" className="auth-page__field-error">
                   {fieldErrors.password}
@@ -660,24 +698,30 @@ export const AuthPage: React.FC<Props> = ({ onAuthenticated }) => {
               <label htmlFor="auth-confirm-password">
                 {t("auth.fields.confirmPassword")}
               </label>
-              <input
-                id="auth-confirm-password"
-                type="password"
-                placeholder={t("auth.placeholders.confirmPassword")}
-                value={confirmPassword}
-                onChange={(e) =>
-                  setConfirmPassword(sanitizePasswordInput(e.target.value))
-                }
-                onBeforeInput={preventUnsanitizedInput(sanitizePasswordInput)}
-                onPaste={pasteSanitizedInput(
-                  setConfirmPassword,
-                  sanitizePasswordInput,
-                )}
-                required
-                minLength={AUTH_FIELD_LIMITS.password.min}
-                maxLength={AUTH_FIELD_LIMITS.password.max}
-                autoComplete="new-password"
-              />
+              {withPasswordToggle(
+                "auth-confirm-password",
+                t("auth.fields.confirmPassword"),
+                <input
+                  id="auth-confirm-password"
+                  type={passwordType("auth-confirm-password")}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={t("auth.placeholders.confirmPassword")}
+                  value={confirmPassword}
+                  onChange={(e) =>
+                    setConfirmPassword(sanitizePasswordInput(e.target.value))
+                  }
+                  onBeforeInput={preventUnsanitizedInput(sanitizePasswordInput)}
+                  onPaste={pasteSanitizedInput(
+                    setConfirmPassword,
+                    sanitizePasswordInput,
+                  )}
+                  required
+                  minLength={AUTH_FIELD_LIMITS.password.min}
+                  maxLength={AUTH_FIELD_LIMITS.password.max}
+                  autoComplete="new-password"
+                />,
+              )}
             </div>
           )}
           {error && (

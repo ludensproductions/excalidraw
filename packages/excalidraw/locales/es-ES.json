@@ -744,6 +744,7 @@
     "offlineSyncOffline": "Sin conexión: tus cambios se guardarán al reconectar",
     "offlineSyncReconnecting": "Reconectando…",
     "offlineSyncSynced": "Sincronizado",
+    "offlineActionUnavailable": "No disponible sin conexión",
     "sendCopy": "Enviar copia",
     "sendCopyTitle": "Mandar copia a otro usuario",
     "copyLink": "Copiar enlace",

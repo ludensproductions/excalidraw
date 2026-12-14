@@ -30,6 +30,7 @@ import {
 } from "../auth/authValidation";
 import {
   activeRoomLinkAtom,
+  isOfflineAtom,
   isOwnerAtom,
   membersChangedAtAtom,
 } from "../collab/Collab";
@@ -702,14 +703,17 @@ export const ShareDialog = (props: {
   const [shareDialogState, setShareDialogState] = useAtom(shareDialogStateAtom);
 
   const { openDialog } = useUIAppState();
+  // RD-620: copying and sharing need the server, so the dialog is closed
+  // while offline (whether it was opened from the top bar, menu or palette)
+  const isOffline = useAtomValue(isOfflineAtom);
 
   useEffect(() => {
-    if (openDialog) {
+    if (openDialog || isOffline) {
       setShareDialogState({ isOpen: false });
     }
-  }, [openDialog, setShareDialogState]);
+  }, [openDialog, isOffline, setShareDialogState]);
 
-  if (!shareDialogState.isOpen) {
+  if (!shareDialogState.isOpen || isOffline) {
     return null;
   }
 
