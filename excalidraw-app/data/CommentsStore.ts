@@ -25,6 +25,8 @@ export interface BoardComment {
   elementIds: string[];
   /** when it was marked as resolved, null while open (RD-667) */
   resolvedAt: number | null;
+  resolvedBy: string | null;
+  resolvedByName: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -47,6 +49,8 @@ const rowToComment = (
   resolvedAt: row.resolved_at
     ? new Date(row.resolved_at as string).getTime()
     : null,
+  resolvedBy: row.resolved_by ?? null,
+  resolvedByName: row.resolved_by_name ?? null,
   createdAt: new Date(row.created_at as string).getTime(),
   updatedAt: new Date(row.updated_at as string).getTime(),
 });
@@ -181,7 +185,7 @@ export const CommentsStore = {
     return rowToComment(data, target.kind);
   },
 
-  /** author or board owner; the database checks it (RD-667) */
+  /** anyone on the board; the database checks it (RD-667) */
   async setResolved(
     target: CommentTarget,
     id: string,

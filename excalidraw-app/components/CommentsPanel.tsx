@@ -76,6 +76,10 @@ export const getCommentAuthorName = (
   memberNames: MemberNames,
 ) => memberNames[comment.userId] || comment.authorName;
 
+const getResolverName = (comment: BoardComment, memberNames: MemberNames) =>
+  (comment.resolvedBy && memberNames[comment.resolvedBy]) ||
+  comment.resolvedByName;
+
 // grows the textarea with its content; CSS max-height caps it (RD-587)
 const fitTextareaHeight = (el: HTMLTextAreaElement | null) => {
   if (!el) {
@@ -355,7 +359,12 @@ export const CommentsPanel: React.FC = () => {
       setComments((prev) =>
         prev.map((item) =>
           item.id === comment.id
-            ? { ...item, resolvedAt: resolved ? Date.now() : null }
+            ? {
+                ...item,
+                resolvedAt: resolved ? Date.now() : null,
+                resolvedBy: resolved ? currentUser?.id ?? null : null,
+                resolvedByName: resolved ? currentUser?.username ?? null : null,
+              }
             : item,
         ),
       );
@@ -497,11 +506,13 @@ export const CommentsPanel: React.FC = () => {
         ) : (
           comments.map((comment) => {
             const isOwn = comment.userId === currentUser?.id;
-            // the author, and the board owner as moderator (RD-667)
-            const canModerate =
+            // everyone on the board resolves; only the author and the board
+            // owner, as moderator, delete (RD-667)
+            const canDelete =
               isOwn || (!!currentUser && currentUser.id === boardOwnerId);
             const isEditing = editingId === comment.id;
             const isResolved = comment.resolvedAt !== null;
+            const resolverName = getResolverName(comment, memberNames);
 
             return (
               <div
@@ -514,7 +525,14 @@ export const CommentsPanel: React.FC = () => {
                   <span className="comments-panel__author">
                     {getCommentAuthorName(comment, memberNames)}
                     {isResolved && (
-                      <span className="comments-panel__resolved-badge">
+                      <span
+                        className="comments-panel__resolved-badge"
+                        title={
+                          resolverName
+                            ? t("app.resolvedBy", { name: resolverName })
+                            : undefined
+                        }
+                      >
                         {t("app.resolved")}
                       </span>
                     )}
@@ -570,7 +588,7 @@ export const CommentsPanel: React.FC = () => {
                         })}
                       </button>
                     )}
-                    {canModerate && (
+                    {currentUser && (
                       <div className="comments-panel__actions">
                         <button
                           className="comments-panel__action"
@@ -586,12 +604,14 @@ export const CommentsPanel: React.FC = () => {
                             {t("app.edit")}
                           </button>
                         )}
-                        <button
-                          className="comments-panel__action comments-panel__action--danger"
-                          onClick={() => void deleteComment(comment.id)}
-                        >
-                          {t("app.delete")}
-                        </button>
+                        {canDelete && (
+                          <button
+                            className="comments-panel__action comments-panel__action--danger"
+                            onClick={() => void deleteComment(comment.id)}
+                          >
+                            {t("app.delete")}
+                          </button>
+                        )}
                       </div>
                     )}
                   </>

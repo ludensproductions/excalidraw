@@ -48,6 +48,7 @@ import {
   validateUsername,
 } from "../auth/authValidation";
 import { getCollaborationLinkData } from "../data";
+import { CommentsStore } from "../data/CommentsStore";
 import { DrawingsStore } from "../data/DrawingsStore";
 import { MemberAvatarsStore } from "../data/MemberAvatarsStore";
 import { SharedBoardsStore } from "../data/SharedBoardsStore";
@@ -944,6 +945,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
 
     if (isOwner) {
+      // closing the shared board deletes its comments: keep them in the board
+      // that stays, as when stopping from the editor (RD-667)
+      if (persistedBoards[0]) {
+        try {
+          await CommentsStore.copySharedToBoard(
+            board.id,
+            persistedBoards[0].id,
+          );
+        } catch (error) {
+          console.error("Failed to keep the comments of the session:", error);
+        }
+      }
       await SharedBoardsStore.closeByRoom(board.roomId, board.roomKey);
     } else {
       await SharedBoardsStore.leaveByRoom(board.roomId, board.roomKey);

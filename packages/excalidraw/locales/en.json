@@ -816,6 +816,7 @@
     "resolve": "Resolve",
     "reopen": "Reopen",
     "resolved": "Resolved",
+    "resolvedBy": "Resolved by {{name}}",
     "couldNotResolveComment": "Could not update the comment.",
     "removedFromBoardTitle": "You no longer have access to this board",
     "removedFromBoardText": "The owner removed you from the shared board. Ask them to give you access again and open the link once more.",

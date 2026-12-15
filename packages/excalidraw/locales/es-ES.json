@@ -816,6 +816,7 @@
     "resolve": "Resolver",
     "reopen": "Reabrir",
     "resolved": "Resuelto",
+    "resolvedBy": "Resuelto por {{name}}",
     "couldNotResolveComment": "No se pudo actualizar el comentario.",
     "removedFromBoardTitle": "Ya no tienes acceso a este tablero",
     "removedFromBoardText": "El dueño te quitó del tablero compartido. Pídele que te vuelva a dar acceso y abre el enlace otra vez.",
