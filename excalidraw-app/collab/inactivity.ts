@@ -46,11 +46,12 @@ export const writeSharedActivity = (
   timestamp: number,
 ) => {
   try {
-    const key = getActivityStorageKey(userId);
-    // another tab may have written a later time meanwhile
-    if (Number(window.localStorage.getItem(key)) < timestamp) {
-      window.localStorage.setItem(key, String(timestamp));
-    }
+    // always overwrites: tabs share the clock, so a later time left there can
+    // only come from a clock that was ahead
+    window.localStorage.setItem(
+      getActivityStorageKey(userId),
+      String(timestamp),
+    );
   } catch {
     // storage full or blocked: this tab still tracks its own activity
   }
@@ -99,8 +100,12 @@ export const watchInactivity = (opts: {
     }
   };
 
-  const getLastActivity = () =>
-    Math.max(localActivity, readSharedActivity(opts.getUserId()));
+  const getLastActivity = () => {
+    const shared = readSharedActivity(opts.getUserId());
+    // a time in the future (the computer's clock was corrected) would keep
+    // the user connected until the clock catches up
+    return shared > now() ? localActivity : Math.max(localActivity, shared);
+  };
 
   const onActivity = () => {
     localActivity = now();

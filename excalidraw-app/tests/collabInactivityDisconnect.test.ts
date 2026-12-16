@@ -6,7 +6,7 @@ import { dashboardState } from "../dashboardState";
 
 const mocks = vi.hoisted(() => ({
   isSaved: vi.fn(() => true),
-  saveToFirebase: vi.fn(async () => null),
+  saveToFirebase: vi.fn<() => Promise<unknown[] | null>>(async () => null),
   blockingNotice: vi.fn(async () => undefined),
 }));
 
@@ -47,6 +47,10 @@ const createCollab = () => {
   collab.portal.roomId = "room";
   collab.portal.roomKey = "key";
   collab.state = { ...collab.state, activeRoomLink: null };
+  // never mounted, so React wouldn't apply it
+  collab.setState = (update: object) => {
+    collab.state = { ...collab.state, ...update };
+  };
   collab.inactivityWatch = { isInactive: () => true, stop: vi.fn() };
   return { collab, socket, excalidrawAPI };
 };
@@ -56,6 +60,7 @@ describe("disconnect for inactivity (RD-678)", () => {
 
   beforeEach(() => {
     mocks.isSaved.mockReset().mockReturnValue(true);
+    mocks.saveToFirebase.mockReset().mockResolvedValue(null);
     mocks.blockingNotice.mockClear();
     reload.mockClear();
     dashboardState.setAutoSaveSuppressed(false);
@@ -88,7 +93,27 @@ describe("disconnect for inactivity (RD-678)", () => {
     expect(reload).toHaveBeenCalled();
   });
 
+  it("leaves even if others keep drawing", async () => {
+    // the save goes through, but the scene already has newer remote changes
+    mocks.isSaved.mockReturnValue(false);
+    mocks.saveToFirebase.mockResolvedValue([]);
+    const { collab, socket } = createCollab();
+
+    await expect(collab.disconnectForInactivity()).resolves.toBe(true);
+    expect(socket.close).toHaveBeenCalled();
+  });
+
+  it("stays connected if the save fails", async () => {
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    mocks.saveToFirebase.mockRejectedValue(new Error("network"));
+    const { collab, socket } = createCollab();
+
+    await expect(collab.disconnectForInactivity()).resolves.toBe(false);
+    expect(socket.close).not.toHaveBeenCalled();
+  });
+
   it("stays connected while a change isn't saved yet", async () => {
+    // the backend rejected the write: saveToFirebase returns null
     mocks.isSaved.mockReturnValue(false);
     const { collab, socket } = createCollab();
 

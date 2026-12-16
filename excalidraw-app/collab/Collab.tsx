@@ -405,9 +405,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     }
   });
 
+  /** Returns whether the given scene is stored in the room. */
   saveCollabRoomToFirebase = async (
     syncableElements: readonly SyncableExcalidrawElement[],
-  ) => {
+  ): Promise<boolean> => {
     syncableElements = cloneJSON(syncableElements);
     try {
       const storedElements = await saveToFirebase(
@@ -415,18 +416,22 @@ class Collab extends PureComponent<CollabProps, CollabState> {
         syncableElements,
         this.excalidrawAPI.getAppState(),
       );
+      // null means either "already stored" or "the write was rejected"
+      const isStored =
+        !!storedElements || isSavedToFirebase(this.portal, syncableElements);
 
       this.resetErrorIndicator();
 
       if (this.isCollaborating() && storedElements) {
         this.handleRemoteSceneUpdate(this._reconcileElements(storedElements));
       }
+      return isStored;
     } catch (error: any) {
       if (error instanceof CollaborationClosedError) {
         if (this.isCollaborating()) {
           await this.handleClosedCollaboration();
         }
-        return;
+        return false;
       }
 
       const errorMessage = /is longer than.*?bytes/.test(error.message)
@@ -451,6 +456,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       }
 
       console.error(error);
+      return false;
     }
   };
 
@@ -767,10 +773,10 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     return didStop;
   };
 
-  flushCollaboration = async () => {
+  flushCollaboration = async (): Promise<boolean> => {
     await this.queueBroadcastAllElements.flush();
     this.queueSaveToFirebase.cancel();
-    await this.saveCollabRoomToFirebase(
+    return this.saveCollabRoomToFirebase(
       getSyncableElements(
         this.excalidrawAPI.getSceneElementsIncludingDeleted(),
       ),
@@ -1770,13 +1776,15 @@ class Collab extends PureComponent<CollabProps, CollabState> {
 
     // a read-only member never saves the room, so there's nothing to keep
     if (!this.isReadOnly) {
-      await this.flushCollaboration();
-      const elements = getSyncableElements(
-        this.getSceneElementsIncludingDeleted(),
-      );
+      // ask whether this save went through, not whether the current scene is
+      // stored: while others draw, their changes keep arriving and the scene
+      // never matches the last save, so the user was never disconnected
+      const isStored = await this.flushCollaboration();
       if (
-        !isSavedToFirebase(this.portal, elements) ||
-        this.fileManager.shouldPreventUnload(elements)
+        !isStored ||
+        this.fileManager.shouldPreventUnload(
+          getSyncableElements(this.getSceneElementsIncludingDeleted()),
+        )
       ) {
         return false;
       }

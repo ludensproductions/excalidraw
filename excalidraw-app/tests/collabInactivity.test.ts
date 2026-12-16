@@ -82,6 +82,24 @@ describe("collaboration inactivity (RD-678)", () => {
     watch.stop();
   });
 
+  it("ignores an activity time in the future", async () => {
+    const onInactive = vi.fn(() => true);
+    const watch = watchInactivity({ getUserId: () => "u1", onInactive, now });
+    // left by a clock that was ahead and then corrected
+    const key = getActivityStorageKey("u1");
+    localStorage.setItem(key, String(clock + 600 * MINUTE));
+
+    clock += 31 * MINUTE;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(onInactive).toHaveBeenCalledTimes(1);
+
+    // and real activity replaces it
+    const other = watchInactivity({ getUserId: () => "u1", onInactive, now });
+    expect(localStorage.getItem(key)).toBe(String(clock));
+    other.stop();
+    watch.stop();
+  });
+
   it("shares this tab's activity with the user's other tabs", () => {
     const watch = watchInactivity({
       getUserId: () => "u1",
