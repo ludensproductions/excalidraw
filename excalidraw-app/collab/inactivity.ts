@@ -82,7 +82,9 @@ export const watchInactivity = (opts: {
   checkInterval?: number;
   now?: () => number;
 }): InactivityWatch => {
-  const now = opts.now ?? Date.now;
+  // read Date.now on every call (not a saved reference), so moving the clock
+  // forward from the console simulates the 30 minutes in a manual test
+  const now = opts.now ?? (() => Date.now());
   const limit = opts.limit ?? INACTIVITY_DISCONNECT_MS;
   // joining the room counts as activity
   let localActivity = now();

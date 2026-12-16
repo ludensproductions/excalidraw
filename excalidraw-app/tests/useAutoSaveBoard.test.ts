@@ -138,7 +138,7 @@ describe("getAutoSaveSceneData (RD-512)", () => {
 describe("useAutoSaveBoard (RD-512)", () => {
   const scene = (id: string) =>
     ({
-      elements: [{ id, isDeleted: false }],
+      elements: [{ id, isDeleted: false, versionNonce: id.length }],
       appState: { isLoading: false, viewBackgroundColor: "#fff" },
       files: { f1: { id: "f1" } },
     } as unknown as AutoSaveSnapshot);
@@ -283,6 +283,57 @@ describe("useAutoSaveBoard status and max wait (RD-589)", () => {
     const event = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+    unmount();
+  });
+});
+
+describe("useAutoSaveBoard without changes", () => {
+  const scene = (nonce: number) =>
+    ({
+      elements: [{ id: "a", isDeleted: false, versionNonce: nonce }],
+      appState: { isLoading: false, viewBackgroundColor: "#fff" },
+      files: {},
+    } as unknown as AutoSaveSnapshot);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks.save.mockReset();
+    mocks.save.mockImplementation(async (_data, id) => ({ id, name: "B" }));
+    dashboardState.setAutoSaveSuppressed(false);
+    appJotaiStore.set(activeBoardAtom, { id: "board-1", name: "B" });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("neither scrolling nor going back sends a stored board again", async () => {
+    const { result, unmount } = renderHook(() => useAutoSaveBoard());
+    result.current.scheduleAutoSave(scene(1));
+    result.current.scheduleAutoSave(scene(2));
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+
+    // a selection or scroll reports the same scene
+    result.current.scheduleAutoSave(scene(2));
+    await vi.advanceTimersByTimeAsync(3000);
+    result.current.scheduleAutoSave(scene(2));
+    await result.current.flushAutoSave();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+
+    result.current.scheduleAutoSave(scene(3));
+    await result.current.flushAutoSave();
+    expect(mocks.save).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
+  it("saves once even if nothing changed in this visit", async () => {
+    // a shared board opens with the room's scene, which may be newer than
+    // the owner's private copy
+    const { result, unmount } = renderHook(() => useAutoSaveBoard());
+    result.current.scheduleAutoSave(scene(1));
+    await result.current.flushAutoSave();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
     unmount();
   });
 });

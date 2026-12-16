@@ -76,6 +76,12 @@ const throwStoreError = (message: string): never => {
   throw new Error(translateErrorMessage(message));
 };
 
+// The local session, not getUser(): that one is a round trip to the auth
+// server, and opening a shared board asks several times in a row. Only for
+// reads; RLS checks the JWT on every request anyway.
+const getSessionUser = async () =>
+  (await supabase.auth.getSession()).data.session?.user ?? null;
+
 const logQueryError = (method: string, error: unknown): void => {
   console.error(`SharedBoardsStore.${method}:`, error);
 };
@@ -249,9 +255,7 @@ export const SharedBoardsStore = {
     roomId: string,
     roomKey: string,
   ): Promise<SharedBoardMember | null> {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getSessionUser();
     if (!user) {
       return null;
     }
@@ -329,9 +333,7 @@ export const SharedBoardsStore = {
     roomId: string,
     roomKey: string,
   ): Promise<string | null> {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getSessionUser();
     if (!user) {
       return null;
     }
@@ -562,9 +564,7 @@ export const SharedBoardsStore = {
     roomId: string,
     roomKey: string,
   ): Promise<boolean> {
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const user = await getSessionUser();
     if (!user) {
       return false;
     }

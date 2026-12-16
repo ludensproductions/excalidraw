@@ -22,6 +22,7 @@ const storeMocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   // row another device inserts right before ours, so the insert conflicts
   concurrentRow: null as BoardRow | null,
+  selectedColumns: [] as string[],
 }));
 
 const nowIso = () => new Date("2026-09-18T12:00:00.000Z").toISOString();
@@ -81,7 +82,10 @@ const createBoardBuilder = () => {
   };
 
   const builder = {
-    select: vi.fn(() => builder),
+    select: vi.fn((columns = "*") => {
+      storeMocks.selectedColumns.push(columns);
+      return builder;
+    }),
     eq: vi.fn((column: string, value: string) => {
       state.filters[column] = value;
       return builder;
@@ -157,6 +161,7 @@ describe("DrawingsStore", () => {
     storeMocks.rows.clear();
     storeMocks.insertPayloads.length = 0;
     storeMocks.updatePayloads.length = 0;
+    storeMocks.selectedColumns.length = 0;
     storeMocks.getSession.mockResolvedValue({
       data: { session: { user: { id: "user-1" } } },
     });
@@ -242,6 +247,32 @@ describe("DrawingsStore", () => {
 
     expect(storeMocks.updatePayloads[0]).not.toHaveProperty("files");
     expect(record.files).toEqual({ [fileId]: existingFile });
+  });
+
+  it("doesn't download the images when the editor already has them", async () => {
+    const { DrawingsStore } = await import("../data/DrawingsStore");
+    const fileId = "file-a" as FileId;
+    const file = createFile(fileId);
+    const save = () =>
+      DrawingsStore.save(
+        {
+          name: "Con GIF",
+          elements: [createImageElement(fileId)],
+          files: { [fileId]: file },
+          appState: {},
+          thumbnail: null,
+          collabLink: null,
+          userId: "user-1",
+        },
+        "board-1",
+      );
+    await save();
+    const record = await save();
+
+    expect(record.files).toEqual({ [fileId]: file });
+    for (const columns of storeMocks.selectedColumns) {
+      expect(columns).not.toMatch(/\*|files/);
+    }
   });
 
   it("keeps stored files of images whose file is not in memory yet (RD-512)", async () => {

@@ -111,6 +111,20 @@ describe("collaboration inactivity (RD-678)", () => {
     watch.stop();
   });
 
+  it("follows Date.now, so the wait can be simulated from the console", async () => {
+    const onInactive = vi.fn(() => true);
+    const watch = watchInactivity({ getUserId: () => "u1", onInactive });
+    const realNow = Date.now;
+    Date.now = () => realNow() + 31 * MINUTE;
+    try {
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(onInactive).toHaveBeenCalledTimes(1);
+    } finally {
+      Date.now = realNow;
+      watch.stop();
+    }
+  });
+
   it("stops listening once stopped", async () => {
     const onInactive = vi.fn(() => true);
     const watch = watchInactivity({ getUserId: () => "u1", onInactive, now });

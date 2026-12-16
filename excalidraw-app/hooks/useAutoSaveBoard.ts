@@ -125,6 +125,10 @@ export const useAutoSaveBoard = () => {
   const pendingSinceRef = useRef<number | null>(null);
   // scene key of what is already persisted (the loaded scene, then each save)
   const savedKeyRef = useRef<string | null>(null);
+  // what the last successful save of this session sent, and to which board.
+  // Unlike savedKeyRef it ignores the loaded scene: a room's scene can be
+  // newer than the owner's private copy, so the first save always runs.
+  const lastSentKeyRef = useRef<string | null>(null);
   const lastSaveFailedRef = useRef(false);
   // RD-620: the scene of a personal board is kept on the device while it
   // can't reach the server, and retried with a growing wait until it does
@@ -228,6 +232,22 @@ export const useAutoSaveBoard = () => {
       return;
     }
 
+    const collabLink =
+      isCollaboratingRef.current && activeRoomLinkRef.current
+        ? activeRoomLinkRef.current
+        : null;
+    // scrolling, selecting or going back without changes: the board is already
+    // stored, and sending it again means uploading all its images
+    const getSentKey = (name: string | null) =>
+      JSON.stringify([target.id, name, collabLink, sceneKey]);
+    if (
+      getSentKey(board.name) === lastSentKeyRef.current &&
+      !hasOfflineChangesRef.current &&
+      !lastSaveFailedRef.current
+    ) {
+      return;
+    }
+
     if (target.created) {
       activeBoardRef.current = { id: target.id, name: board.name };
       appJotaiStore.set(activeBoardAtom, { id: target.id, name: board.name });
@@ -282,16 +302,15 @@ export const useAutoSaveBoard = () => {
           files,
           appState: { viewBackgroundColor: appState.viewBackgroundColor },
           thumbnail,
-          collabLink:
-            isCollaboratingRef.current && activeRoomLinkRef.current
-              ? activeRoomLinkRef.current
-              : null,
+          collabLink,
           userId: getCurrentUser()?.id,
         },
         target.id,
       );
       ensuredBoardIdRef.current = record.id;
       savedKeyRef.current = sceneKey;
+      // a brand-new board takes the name of its record below
+      lastSentKeyRef.current = getSentKey(board.id ? board.name : record.name);
       lastSaveFailedRef.current = false;
       retryAttemptRef.current = 0;
       if (hasOfflineChangesRef.current) {

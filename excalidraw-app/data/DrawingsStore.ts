@@ -160,6 +160,17 @@ export const DrawingsStore = {
       ? getReferencedFiles(data.elements, data.files ?? {})
       : undefined;
 
+    // board files are base64 images inside the row (several MB with GIFs):
+    // only download them when the caller doesn't have them all
+    const needsStoredFiles =
+      !referencedFiles ||
+      data.elements.some(
+        (element) =>
+          isInitializedImageElement(element) &&
+          !referencedFiles[element.fileId],
+      );
+    const returnedColumns = hasFiles ? BOARD_LIST_COLUMNS : "*";
+
     const payload = {
       name: data.name,
       elements: data.elements,
@@ -172,8 +183,22 @@ export const DrawingsStore = {
       id: string,
       isRetry = false,
     ): Promise<DrawingRecord> => {
-      const existing = await this.get(id);
-      const collabLink = data.collabLink ?? existing?.collabLink ?? null;
+      const { data: existing, error: existingError } = await supabase
+        .from("boards")
+        .select<
+          string,
+          {
+            name: string;
+            collab_link: string | null;
+            files?: BinaryFiles | null;
+          }
+        >(needsStoredFiles ? "name,collab_link,files" : "name,collab_link")
+        .eq("id", id)
+        .maybeSingle();
+      if (existingError) {
+        throwStoreError(existingError.message);
+      }
+      const collabLink = data.collabLink ?? existing?.collab_link ?? null;
       // boards made or renamed without asking (drafts, copies, "Sin título")
       // must not repeat a name either (RD-663)
       const name = data.name ?? existing?.name ?? t("labels.untitled");
@@ -201,13 +226,15 @@ export const DrawingsStore = {
           collab_link: collabLink,
         })
         .eq("id", id)
-        .select()
+        .select<string, Record<string, unknown>>(returnedColumns)
         .maybeSingle();
       if (updateError) {
         throwStoreError(updateError.message);
       }
       if (updatedRow) {
-        return rowToRecord(updatedRow);
+        return rowToRecord(
+          mergedFiles ? { ...updatedRow, files: mergedFiles } : updatedRow,
+        );
       }
 
       const { data: insertedRow, error: insertError } = await supabase
@@ -219,7 +246,7 @@ export const DrawingsStore = {
           collab_link: collabLink,
           files: referencedFiles ?? {},
         })
-        .select()
+        .select<string, Record<string, unknown>>(returnedColumns)
         .maybeSingle();
 
       if (insertError) {
@@ -232,7 +259,7 @@ export const DrawingsStore = {
       if (!insertedRow) {
         throw new Error(t("app.couldNotSaveBoard"));
       }
-      return rowToRecord(insertedRow);
+      return rowToRecord({ ...insertedRow, files: referencedFiles ?? {} });
     };
 
     if (existingId) {
