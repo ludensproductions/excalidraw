@@ -73,6 +73,7 @@ import {
   generateCollaborationLinkData,
   getCollaborationLink,
   getSyncableElements,
+  isCollaborationLink,
 } from "../data";
 import {
   encodeFilesForUpload,
@@ -103,6 +104,7 @@ import { dashboardState } from "../dashboardState";
 import { getErrorMessage } from "../errorMessages";
 
 import { collabErrorIndicatorAtom } from "./CollabError";
+import { watchInactivity } from "./inactivity";
 import Portal from "./Portal";
 
 import type {
@@ -110,6 +112,8 @@ import type {
   SyncableExcalidrawElement,
 } from "../data";
 import type { SharedRoomStatus } from "../data/SharedBoardsStore";
+
+import type { InactivityWatch } from "./inactivity";
 
 const ROOM_STATUS_CHECK_INTERVAL = 15_000;
 
@@ -213,6 +217,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
   private isReadOnly = false;
   private isOwnerSession = false;
   private isHandlingClosedCollaboration = false;
+  private inactivityWatch: InactivityWatch | null = null;
 
   constructor(props: CollabProps) {
     super(props);
@@ -1024,6 +1029,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     this.portal.close();
     this.fileManager.reset();
     this.disposeIdleDetector();
+    this.stopInactivityWatch();
     this.stopRoomStatusWatch();
     if (!opts?.isUnload) {
       this.setIsCollaborating(false);
@@ -1472,6 +1478,7 @@ class Collab extends PureComponent<CollabProps, CollabState> {
     );
 
     this.initializeIdleDetector();
+    this.startInactivityWatch();
 
     // If joining an existing room and localStorage didn't confirm ownership,
     // do a fast server check so the Share dialog shows the correct buttons.
@@ -1735,6 +1742,79 @@ class Collab extends PureComponent<CollabProps, CollabState> {
       window.clearTimeout(this.idleTimeoutId);
       this.idleTimeoutId = null;
     }
+  };
+
+  private startInactivityWatch = () => {
+    this.stopInactivityWatch();
+    this.inactivityWatch = watchInactivity({
+      getUserId: this.getUserId,
+      onInactive: this.disconnectForInactivity,
+    });
+  };
+
+  private stopInactivityWatch = () => {
+    this.inactivityWatch?.stop();
+    this.inactivityWatch = null;
+  };
+
+  /**
+   * RD-678: after 30 minutes without activity the user leaves the room (the
+   * others stop seeing them in the list and on the board) and gets a notice
+   * with "Reconnect". Returns false, to try again later, when the user isn't
+   * really gone or the scene couldn't be saved yet: no change may be lost.
+   */
+  private disconnectForInactivity = async (): Promise<boolean> => {
+    if (!this.portal.socket || this.isHandlingClosedCollaboration) {
+      return false;
+    }
+
+    // a read-only member never saves the room, so there's nothing to keep
+    if (!this.isReadOnly) {
+      await this.flushCollaboration();
+      const elements = getSyncableElements(
+        this.getSceneElementsIncludingDeleted(),
+      );
+      if (
+        !isSavedToFirebase(this.portal, elements) ||
+        this.fileManager.shouldPreventUnload(elements)
+      ) {
+        return false;
+      }
+    }
+    // the user may have come back while saving
+    if (!this.portal.socket || !this.inactivityWatch?.isInactive()) {
+      return false;
+    }
+
+    const roomLink = this.state.activeRoomLink;
+
+    // keep the session flags (isCollaborating, owner, read-only) so nothing
+    // treats the board as a personal one; only the connection goes away
+    dashboardState.setAutoSaveSuppressed(true);
+    this.queueBroadcastAllElements.cancel();
+    this.queueSaveToFirebase.cancel();
+    this.loadImageFiles.cancel();
+    clearTimeout(this.socketInitializationTimer!);
+    this.portal.close();
+    this.disposeIdleDetector();
+    this.stopRoomStatusWatch();
+    this.collaborators = new Map();
+    this.excalidrawAPI.updateScene({ collaborators: this.collaborators });
+
+    await appDialog.blockingNotice({
+      title: t("app.inactivityDisconnectedTitle"),
+      text: t("app.inactivityDisconnectedText"),
+      icon: "info",
+      confirmButtonText: t("app.reconnect"),
+    });
+
+    // reopening the room link joins again through the usual path: role and
+    // permissions are read from the server, the scene from the room
+    if (roomLink && !isCollaborationLink(window.location.href)) {
+      window.history.replaceState({}, APP_NAME, roomLink);
+    }
+    window.location.reload();
+    return true;
   };
 
   getUserId = () => getCurrentUser()?.id;

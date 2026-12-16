@@ -115,6 +115,25 @@ export const appDialog = {
     });
   },
 
+  // can only be closed with its button: no X, Escape or click outside
+  async blockingNotice(options: {
+    title: string;
+    text?: string;
+    icon?: DialogIcon;
+    confirmButtonText: string;
+  }): Promise<void> {
+    await Swal.fire({
+      ...baseOptions(),
+      title: options.title,
+      text: options.text,
+      icon: options.icon ?? "info",
+      showCloseButton: false,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      confirmButtonText: options.confirmButtonText,
+    });
+  },
+
   async error(title: string, text?: string): Promise<void> {
     await this.alert({
       title,
