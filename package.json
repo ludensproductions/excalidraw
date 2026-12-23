@@ -17,9 +17,9 @@
     "@types/react": "19.0.10",
     "@types/react-dom": "19.0.4",
     "@types/socket.io-client": "3.0.0",
-    "@vitejs/plugin-react": "3.1.0",
-    "@vitest/coverage-v8": "3.0.7",
-    "@vitest/ui": "2.0.5",
+    "@vitejs/plugin-react": "4.7.0",
+    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/ui": "4.1.12",
     "chai": "4.3.6",
     "dotenv": "16.0.1",
     "eslint-config-prettier": "8.5.0",
@@ -33,18 +33,18 @@
     "pepjs": "0.5.3",
     "prettier": "2.6.2",
     "rewire": "6.0.0",
-    "rimraf": "^5.0.0",
+    "rimraf": "^6.0.0",
     "typescript": "5.9.3",
-    "vite": "5.0.12",
+    "vite": "6.4.6",
     "vite-plugin-checker": "0.7.2",
     "vite-plugin-ejs": "1.7.0",
     "vite-plugin-pwa": "0.21.1",
     "vite-plugin-svgr": "4.2.0",
-    "vitest": "3.0.6",
-    "vitest-canvas-mock": "0.3.3"
+    "vitest": "4.1.12",
+    "vitest-canvas-mock": "1.2.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.19.0"
   },
   "homepage": ".",
   "prettier": "@excalidraw/prettier-config",
@@ -104,6 +104,12 @@
     "clean-install": "yarn rm:node_modules && yarn install"
   },
   "resolutions": {
-    "strip-ansi": "6.0.1"
+    "strip-ansi": "6.0.1",
+    "postcss": "^8.5.23",
+    "serialize-javascript": "^7.1.6",
+    "ws": "^8.23.0",
+    "tar-fs": "^2.1.4",
+    "vite": "6.4.6",
+    "**/@size-limit/file/semver": "^7.8.6"
   }
 }
