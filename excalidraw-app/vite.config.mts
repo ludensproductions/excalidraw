@@ -43,6 +43,8 @@ export default defineConfig(({ mode }) => {
     // We need to specify the envDir since now there are no
     //more located in parallel with the vite.config.ts file but in parent dir
     envDir: "../",
+    // sass 1.51 only has the legacy API, no longer the default since Vite 6
+    css: { preprocessorOptions: { scss: { api: "legacy" } } },
     resolve: {
       alias: [
         {

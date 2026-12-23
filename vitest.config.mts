@@ -61,6 +61,8 @@ export default defineConfig({
       },
     ],
   },
+  // sass 1.51 only has the legacy API, no longer the default since Vite 6
+  css: { preprocessorOptions: { scss: { api: "legacy" } } },
   //@ts-ignore
   test: {
     // Since hooks are running in stack in v2, which means all hooks run serially whereas

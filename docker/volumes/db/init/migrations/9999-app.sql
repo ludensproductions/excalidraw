@@ -2215,6 +2215,11 @@ from public.profiles p
 where p.status = 'banned' and p.email is not null
 on conflict (email) do nothing;
 
+-- on a new database GoTrue has not added this column yet (it does, with the
+-- same "if not exists", on its first start); without it this script fails and
+-- the Supabase base migrations that come after it never run
+alter table auth.users add column if not exists banned_until timestamptz;
+
 update auth.users u
 set email = public.blocked_account_email(u.id),
     banned_until = case when p.status = 'banned' then 'infinity'::timestamptz end
@@ -2876,5 +2881,22 @@ update public.board_comments set resolved_by = resolved_by
 where resolved_by is not null;
 update public.shared_board_comments set resolved_by = resolved_by
 where resolved_by is not null;
+
+-- 0036_collab_requires_account.sql
+-- Room scenes only for signed-in users. The storage part of this migration is
+-- in excalidraw-db-entrypoint.sh: the bucket doesn't exist yet here.
+drop policy if exists "collab_rooms: public read" on public.collab_rooms;
+drop policy if exists "collab_rooms: public write" on public.collab_rooms;
+drop policy if exists "collab_rooms: public update" on public.collab_rooms;
+drop policy if exists "collab_rooms: auth read" on public.collab_rooms;
+drop policy if exists "collab_rooms: auth write" on public.collab_rooms;
+drop policy if exists "collab_rooms: auth update" on public.collab_rooms;
+
+create policy "collab_rooms: auth read" on public.collab_rooms
+  for select to authenticated using (true);
+create policy "collab_rooms: auth write" on public.collab_rooms
+  for insert to authenticated with check (true);
+create policy "collab_rooms: auth update" on public.collab_rooms
+  for update to authenticated using (true);
 
 select pg_notify('pgrst', 'reload schema');

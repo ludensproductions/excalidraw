@@ -6,6 +6,8 @@ import { UI } from "@excalidraw/excalidraw/tests/helpers/ui";
 import "@excalidraw/utils/test-utils";
 import { render } from "@excalidraw/excalidraw/tests/test-utils";
 
+import { vi } from "vitest";
+
 import * as distance from "../src/distance";
 import { hitElementItself } from "../src/collision";
 
@@ -73,7 +75,7 @@ describe("hitElementItself cache", () => {
     const elementsMap = arrayToMap([element]);
     const point = pointFrom<GlobalPoint>(100.5, 50);
 
-    const distanceSpy = jest.spyOn(distance, "distanceToElement");
+    const distanceSpy = vi.spyOn(distance, "distanceToElement");
 
     expect(
       hitElementItself({
@@ -112,7 +114,7 @@ describe("hitElementItself cache", () => {
     const elementsMap = arrayToMap([element]);
     const point = pointFrom<GlobalPoint>(105, 50);
 
-    const distanceSpy = jest.spyOn(distance, "distanceToElement");
+    const distanceSpy = vi.spyOn(distance, "distanceToElement");
 
     expect(
       hitElementItself({
@@ -150,7 +152,7 @@ describe("hitElementItself cache", () => {
     const elementsMap = arrayToMap([element]);
     const point = pointFrom<GlobalPoint>(100.5, 50);
 
-    const distanceSpy = jest.spyOn(distance, "distanceToElement");
+    const distanceSpy = vi.spyOn(distance, "distanceToElement");
 
     expect(
       hitElementItself({
@@ -194,7 +196,7 @@ describe("hitElementItself cache", () => {
     const elementsMap = arrayToMap([element]);
     const point = pointFrom<GlobalPoint>(50, 50);
 
-    const distanceSpy = jest.spyOn(distance, "distanceToElement");
+    const distanceSpy = vi.spyOn(distance, "distanceToElement");
 
     expect(
       hitElementItself({

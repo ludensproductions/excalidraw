@@ -253,9 +253,69 @@ END
 
 echo "excalidraw-db: Ready."
 
-# Create excalidraw-files bucket (best-effort; may fail during init)
-psql -q -U postgres -h /var/run/postgresql -c "INSERT INTO storage.buckets (id, name, \"public\", file_size_limit) VALUES ('excalidraw-files', 'excalidraw-files', true, 26214400) ON CONFLICT (id) DO NOTHING;" 2>/dev/null || true
-psql -q -U postgres -h /var/run/postgresql -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'excalidraw-files: public read') THEN CREATE POLICY \"excalidraw-files: public read\" ON storage.objects FOR SELECT USING (bucket_id = 'excalidraw-files'); CREATE POLICY \"excalidraw-files: public upload\" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'excalidraw-files'); CREATE POLICY \"excalidraw-files: public update\" ON storage.objects FOR UPDATE USING (bucket_id = 'excalidraw-files'); CREATE POLICY \"excalidraw-files: public delete\" ON storage.objects FOR DELETE USING (bucket_id = 'excalidraw-files'); END IF; END \$\$;" 2>/dev/null || true
+# storage-api adds these columns on its first start, after this container is
+# healthy: on a new database the bucket can't be created until then
+wait_for_storage_schema() {
+  local retries=240
+
+  until psql -qAt -U postgres -h /var/run/postgresql -d postgres -c \
+    "SELECT 1
+     FROM information_schema.columns
+     WHERE table_schema='storage'
+       AND table_name='buckets'
+       AND column_name='file_size_limit'" \
+    2>/dev/null | grep -q 1; do
+    retries=$((retries - 1))
+    if [ "$retries" -le 0 ]; then
+      echo "excalidraw-db: WARNING: Timed out waiting for the storage schema; excalidraw-files bucket not created." >&2
+      return 1
+    fi
+    sleep 0.5
+  done
+}
+
+create_files_bucket() {
+  wait_for_storage_schema || return 0
+  # same policies as supabase/migrations/0036_collab_requires_account.sql
+  psql -X -v ON_ERROR_STOP=1 -q --single-transaction -U postgres -h /var/run/postgresql -d postgres <<'SQL' ||
+set client_min_messages = warning;
+insert into storage.buckets (id, name, "public", file_size_limit)
+values ('excalidraw-files', 'excalidraw-files', false, 26214400)
+on conflict (id) do nothing;
+
+update storage.buckets set "public" = false where id = 'excalidraw-files';
+
+drop policy if exists "excalidraw-files: public read" on storage.objects;
+drop policy if exists "excalidraw-files: public upload" on storage.objects;
+drop policy if exists "excalidraw-files: public update" on storage.objects;
+drop policy if exists "excalidraw-files: public delete" on storage.objects;
+drop policy if exists "excalidraw-files: auth read" on storage.objects;
+drop policy if exists "excalidraw-files: auth upload" on storage.objects;
+drop policy if exists "excalidraw-files: auth update" on storage.objects;
+drop policy if exists "excalidraw-files: board owner delete" on storage.objects;
+
+create policy "excalidraw-files: auth read" on storage.objects
+  for select to authenticated using (bucket_id = 'excalidraw-files');
+create policy "excalidraw-files: auth upload" on storage.objects
+  for insert to authenticated with check (bucket_id = 'excalidraw-files');
+create policy "excalidraw-files: auth update" on storage.objects
+  for update to authenticated using (bucket_id = 'excalidraw-files');
+-- files/rooms/<room_id>/<file_id>
+create policy "excalidraw-files: board owner delete" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'excalidraw-files'
+    and split_part(name, '/', 2) = 'rooms'
+    and exists (
+      select 1 from public.shared_boards sb
+      where sb.room_id = split_part(objects.name, '/', 3)
+        and sb.created_by = auth.uid()
+    )
+  );
+SQL
+    echo "excalidraw-db: WARNING: Failed to set up the excalidraw-files bucket." >&2
+}
+
+create_files_bucket &
 
 # Keep postgres running
 wait $DB_PID
