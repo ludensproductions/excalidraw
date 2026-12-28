@@ -18,6 +18,8 @@ const { h } = window;
 
 Object.defineProperty(window, "crypto", {
   value: {
+    // used by the board autosave to create ids
+    randomUUID: () => "00000000-0000-4000-8000-000000000000",
     getRandomValues: (arr: number[]) =>
       arr.forEach((v, i) => (arr[i] = Math.floor(Math.random() * 256))),
     subtle: {

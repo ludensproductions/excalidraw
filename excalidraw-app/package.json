@@ -23,7 +23,7 @@
     ]
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.19.0"
   },
   "dependencies": {
     "@excalidraw/random-username": "1.0.0",
@@ -33,13 +33,12 @@
     "@sentry/browser": "9.0.1",
     "@supabase/supabase-js": "^2.45.0",
     "callsites": "4.2.0",
-    "firebase": "11.3.1",
     "i18next-browser-languagedetector": "6.1.4",
     "idb-keyval": "6.0.3",
     "jotai": "2.11.0",
     "react": "19.0.0",
     "react-dom": "19.0.0",
-    "socket.io-client": "4.7.2",
+    "socket.io-client": "4.8.4",
     "sweetalert2": "11.26.25",
     "uqr": "0.1.2"
   },

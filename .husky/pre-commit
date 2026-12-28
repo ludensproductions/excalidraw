@@ -1,2 +1,11 @@
 #!/bin/sh
 # yarn lint-staged
+
+# Block commits while production dependencies have high or critical advisories.
+# `yarn audit` returns a bitmask: 8 = high, 16 = critical. It needs network.
+npx --yes yarn@1.22.22 audit --groups dependencies
+status=$?
+if [ "$status" -ge 8 ]; then
+  echo "Vulnerable production dependencies (high/critical): update them before committing."
+  exit 1
+fi

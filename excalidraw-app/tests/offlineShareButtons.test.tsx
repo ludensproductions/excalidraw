@@ -26,9 +26,8 @@ describe("share buttons while offline", () => {
     });
 
     expect(copyButton().disabled).toBe(true);
-    const collabButton = document.querySelector<HTMLButtonElement>(
-      ".collab-button",
-    );
+    const collabButton =
+      document.querySelector<HTMLButtonElement>(".collab-button");
     if (collabButton) {
       expect(collabButton.disabled).toBe(true);
     }
