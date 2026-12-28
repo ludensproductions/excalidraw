@@ -2899,4 +2899,54 @@ create policy "collab_rooms: auth write" on public.collab_rooms
 create policy "collab_rooms: auth update" on public.collab_rooms
   for update to authenticated using (true);
 
+-- 0037_collab_members_only.sql
+-- Room scenes only for the owner and the members of the board. The storage
+-- part of this migration is in excalidraw-db-entrypoint.sh, like in 0036.
+-- Security definer: shared_boards and its members have their own RLS.
+create or replace function public.can_access_room(
+  p_room_id text,
+  p_edit    boolean default false
+)
+returns boolean
+language sql
+security definer
+stable
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.shared_boards sb
+    where sb.room_id = p_room_id
+      and (
+        sb.created_by = auth.uid()
+        or exists (
+          select 1
+          from public.shared_board_members m
+          where m.board_id = sb.id
+            and m.user_id = auth.uid()
+            and not (p_edit and m.read_only)
+        )
+      )
+  );
+$$;
+
+revoke all on function public.can_access_room(text, boolean) from public, anon;
+grant execute on function public.can_access_room(text, boolean) to authenticated;
+
+drop policy if exists "collab_rooms: auth read" on public.collab_rooms;
+drop policy if exists "collab_rooms: auth write" on public.collab_rooms;
+drop policy if exists "collab_rooms: auth update" on public.collab_rooms;
+drop policy if exists "collab_rooms: member read" on public.collab_rooms;
+drop policy if exists "collab_rooms: editor insert" on public.collab_rooms;
+drop policy if exists "collab_rooms: editor update" on public.collab_rooms;
+
+create policy "collab_rooms: member read" on public.collab_rooms
+  for select to authenticated using (public.can_access_room(room_id));
+create policy "collab_rooms: editor insert" on public.collab_rooms
+  for insert to authenticated with check (public.can_access_room(room_id, true));
+create policy "collab_rooms: editor update" on public.collab_rooms
+  for update to authenticated
+  using (public.can_access_room(room_id, true))
+  with check (public.can_access_room(room_id, true));
+
 select pg_notify('pgrst', 'reload schema');

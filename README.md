@@ -317,7 +317,8 @@ excalidraw/
 - `.env` **nunca** debe commitearse — está protegido en `.gitignore`.
 - `.env.example` es solo una plantilla, **sin credenciales reales**.
 - `VITE_APP_SUPABASE_ANON_KEY` es una clave **pública** diseñada para estar en el frontend; las políticas RLS en Supabase protegen los datos.
-- Colaborar requiere cuenta: el contenido guardado de los tableros compartidos y sus imágenes solo se leen y escriben con sesión iniciada, y solo el dueño del tablero puede borrar sus imágenes. Las políticas están en `0036_collab_requires_account.sql` y en `excalidraw-db-entrypoint.sh`; si cambias unas, cambia las otras.
+- Colaborar requiere cuenta y pertenecer al tablero: su contenido guardado y sus imágenes solo los leen el dueño y los miembros, y solo los modifican el dueño y los miembros con permiso de edición. Solo el dueño puede borrar las imágenes. Las de un enlace compartido las lee cualquier persona con sesión, pero solo las sube quien creó el enlace.
+- Esas políticas están en `0036_collab_requires_account.sql`, `0037_collab_members_only.sql` y `excalidraw-db-entrypoint.sh`; si cambias unas, cambia las otras.
 - Cualquiera puede registrarse con correo, Discord o Microsoft (este último, según `MICROSOFT_URL`).
 - En producción configura `VITE_APP_WS_SERVER_URL` con la URL pública de tu instancia de `excalidraw-room`.
 - Para producción real, regenera TODAS las claves (`node docker/generate-keys.js`) y configura HTTPS con un reverse proxy.
