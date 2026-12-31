@@ -27,7 +27,7 @@
 **/*.sql.zst
 **/*.pg_dump*
 **/backups
-# Archivos .sql de código (esquemas, init, migraciones, consultas; no son dumps): se siguen versionando
+# Archivos .sql de código (scripts de init; no son dumps): siguen entrando al contexto de build
 !docker/volumes/db/99-load-excalidraw.sql
 !docker/volumes/db/init/init-scripts/98-webhooks.sql
 !docker/volumes/db/init/init-scripts/99-jwt.sql
