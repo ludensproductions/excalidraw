@@ -19,3 +19,20 @@
 **/build
 **/dist
 **/node_modules
+
+# Dumps de base de datos: nunca se versionan (estándar 19)
+**/*.dump
+**/*.sql
+**/*.sql.gz
+**/*.sql.zst
+**/*.pg_dump*
+**/backups
+# Archivos .sql de código (esquemas, init, migraciones, consultas; no son dumps): se siguen versionando
+!docker/volumes/db/99-load-excalidraw.sql
+!docker/volumes/db/init/init-scripts/98-webhooks.sql
+!docker/volumes/db/init/init-scripts/99-jwt.sql
+!docker/volumes/db/init/init-scripts/99-set-passwords.sql
+!docker/volumes/db/init/migrations/97-_supabase.sql
+!docker/volumes/db/init/migrations/98-pooler.sql
+!docker/volumes/db/init/migrations/99-logs.sql
+!docker/volumes/db/init/migrations/9999-app.sql
